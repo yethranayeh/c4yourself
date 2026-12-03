@@ -1,0 +1,40 @@
+{
+  "name": "c4yourself",
+  "version": "0.1.0-dev",
+  "description": "A map of a TypeScript codebase generated from its code",
+  "keywords": [
+    "architecture",
+    "c4-model",
+    "call-graph",
+    "code-map",
+    "typescript",
+    "visualization"
+  ],
+  "license": "MIT",
+  "author": "Alper Halil",
+  "bin": {
+    "c4yourself": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "format": "oxfmt src tests scripts README.md package.json tsconfig.json tsconfig.build.json .oxlintrc.json",
+    "format:check": "oxfmt --check src tests scripts README.md package.json tsconfig.json tsconfig.build.json .oxlintrc.json",
+    "lint": "oxlint --deny-warnings src tests scripts",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.build.json --noEmit",
+    "prepublishOnly": "bun run typecheck && bun test && bun run build"
+  },
+  "devDependencies": {
+    "@types/bun": "1.3.14",
+    "@types/node": "22.20.5",
+    "oxfmt": "0.79.0",
+    "oxlint": "1.94.0",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
