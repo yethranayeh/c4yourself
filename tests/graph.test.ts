@@ -116,6 +116,17 @@ describe("c4yourself graph", () => {
     });
   });
 
+  test("gives one graph per condition set without merging exclusive branches", () => {
+    const graph = graphOf(fixture("conditions"), "--conditions", "bun", "tsconfig.json");
+    expect(graph.graphs.map((conditionGraph) => conditionGraph.conditions)).toEqual([
+      null,
+      ["bun"],
+    ]);
+    const [defaultGraph, bunGraph] = graph.graphs;
+    expect(edgeLines(defaultGraph!)).toEqual(["src/main.ts -> src/runtime-node.ts runtime"]);
+    expect(edgeLines(bunGraph!)).toEqual(["src/main.ts -> src/runtime-bun.ts runtime"]);
+  });
+
   test("reports unresolved relative and # specifiers as gaps", () => {
     const graph = onlyGraph(fixture("unresolved"), "tsconfig.json");
     expect(graph.complete).toBe(false);
@@ -170,10 +181,13 @@ describe("c4yourself graph", () => {
 });
 
 describe("c4yourself graph input errors", () => {
-  test.each([[[]], [["missing.json"]]])("rejects %p with exit 1 on stderr", (args) => {
-    const result = runGraph(fixture("static-cycle"), ...args);
-    expect(result.exitCode).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).not.toBe("");
-  });
+  test.each([[[]], [["missing.json"]], [["--conditions", "", "tsconfig.json"]]])(
+    "rejects %p with exit 1 on stderr",
+    (args) => {
+      const result = runGraph(fixture("static-cycle"), ...args);
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).not.toBe("");
+    },
+  );
 });

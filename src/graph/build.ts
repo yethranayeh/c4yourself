@@ -28,9 +28,9 @@ export type GraphGap = {
   reason: GapReason;
 };
 
-/** One import graph. `conditions: null` means each tsconfig's own customConditions apply. */
+/** One import graph for one condition set. `conditions: null` uses each tsconfig's own customConditions. */
 export type ConditionGraph = {
-  conditions: null;
+  conditions: Array<string> | null;
   complete: boolean;
   nodes: Array<string>;
   edges: Array<GraphEdge>;
@@ -46,6 +46,8 @@ export type ImportGraph = {
 
 export type BuildGraphOptions = {
   tsconfigs: Array<string>;
+  /** Each entry gives one graph. `null` keeps each tsconfig's own `customConditions` */
+  conditionSets: Array<Array<string> | null>;
   /** Paths in the output are relative to this folder. */
   cwd: string;
 };
@@ -87,8 +89,12 @@ function loadConfig(path: string): LoadedConfig {
   return { path: absolutePath, parsed };
 }
 
-function createProgram(config: LoadedConfig): ts.Program {
-  const options = config.parsed.options;
+function createProgram(config: LoadedConfig, conditions: Array<string> | null): ts.Program {
+  const options =
+    conditions === null
+      ? config.parsed.options
+      : { ...config.parsed.options, customConditions: conditions };
+
   const program = ts.createProgram({
     rootNames: config.parsed.fileNames,
     options,
@@ -96,6 +102,7 @@ function createProgram(config: LoadedConfig): ts.Program {
     host: ts.createCompilerHost(options, true),
   });
   failOnDiagnostics(program.getOptionsDiagnostics());
+
   return program;
 }
 
@@ -191,15 +198,16 @@ type GraphRun = {
   toOutputPath: (file: string) => string;
 };
 
-function buildConditionGraph(run: GraphRun): ConditionGraph {
+function buildConditionGraph(run: GraphRun, conditions: Array<string> | null): ConditionGraph {
   const records: GraphRecords = {
     nodes: new Set(),
     edges: new Map(),
     gaps: new Map(),
     externals: new Map(),
   };
+
   for (const config of run.configs) {
-    const program = createProgram(config);
+    const program = createProgram(config, conditions);
     const options = program.getCompilerOptions();
     const host = ts.createCompilerHost(options, true);
     const cache = ts.createModuleResolutionCache(
@@ -220,7 +228,7 @@ function buildConditionGraph(run: GraphRun): ConditionGraph {
     }
   }
   return {
-    conditions: null,
+    conditions,
     complete: records.gaps.size === 0,
     nodes: [...records.nodes].sort(compareRecordStrings),
     edges: sortedRecords(records.edges),
@@ -236,7 +244,7 @@ function compareRecordStrings(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-/** Builds the module-level import graph of the given tsconfigs without running any code. */
+/** Builds the module-level import graph of the given tsconfigs, once per condition set, without running any code. */
 export function buildImportGraph(options: BuildGraphOptions): ImportGraph {
   const toOutputPath = (file: string) => relative(options.cwd, file).split(sep).join("/");
   const configs = options.tsconfigs.map(loadConfig);
@@ -244,6 +252,6 @@ export function buildImportGraph(options: BuildGraphOptions): ImportGraph {
   return {
     formatVersion: graphFormatVersion,
     tsconfigs: configs.map((config) => toOutputPath(config.path)),
-    graphs: [buildConditionGraph(run)],
+    graphs: options.conditionSets.map((conditions) => buildConditionGraph(run, conditions)),
   };
 }
