@@ -1,6 +1,6 @@
 {
   "name": "c4yourself",
-  "version": "0.1.0-dev",
+  "version": "0.1.0",
   "description": "A map of a TypeScript codebase generated from its code",
   "keywords": [
     "architecture",
@@ -10,8 +10,16 @@
     "typescript",
     "visualization"
   ],
+  "homepage": "https://github.com/yethranayeh/c4yourself#readme",
+  "bugs": {
+    "url": "https://github.com/yethranayeh/c4yourself/issues"
+  },
   "license": "MIT",
   "author": "Alper Halil",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yethranayeh/c4yourself.git"
+  },
   "bin": {
     "c4yourself": "./dist/cli.js"
   },
@@ -36,7 +44,7 @@
     "typescript": "5.9.3"
   },
   "peerDependencies": {
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0 || ^6.0.0"
   },
   "engines": {
     "node": ">=22.0.0"
