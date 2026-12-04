@@ -1,10 +1,15 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { runGraph } from "./graph-command.ts";
 
 const helpText = `c4yourself: a map of a TypeScript codebase generated from its code
 
 Usage: c4yourself [options]
+       c4yourself graph [options] <tsconfig>...
+
+Commands:
+  graph       Print a TypeScript project's import graph as JSON.
 
 Options:
   -h, --help  Show this help.
@@ -23,6 +28,9 @@ function usageError(message: string): number {
 }
 
 function run(args: Array<string>): number {
+  if (args[0] === "graph") {
+    return runGraph(args.slice(1), { stdout: (text) => process.stdout.write(text), usageError });
+  }
   let parsed;
   try {
     parsed = parseArgs({
