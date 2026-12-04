@@ -181,7 +181,7 @@ function scanFile(sourceFile: ts.SourceFile, context: ScanContext) {
 
 type RecordFields = Record<string, string | number>;
 
-function compareRecords(left: RecordFields, right: RecordFields): number {
+export function compareRecords(left: RecordFields, right: RecordFields): number {
   for (const key of Object.keys(left)) {
     const a = left[key]!;
     const b = right[key]!;
@@ -242,7 +242,7 @@ function buildConditionGraph(run: GraphRun, conditions: Array<string> | null): C
   };
 }
 
-function compareRecordStrings(left: string, right: string): number {
+export function compareRecordStrings(left: string, right: string): number {
   if (left === right) {
     return 0;
   }

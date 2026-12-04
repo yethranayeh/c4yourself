@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "c4yourself check config",
+  "description": "Lists what `c4yourself check` reads. Paths are relative to this file.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "The JSON Schema this file follows.",
+      "type": "string"
+    },
+    "tsconfigs": {
+      "description": "The tsconfig files whose programs are checked.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "conditionSets": {
+      "description": "Extra condition sets. The graph that uses each tsconfig's own conditions is always checked, and each set adds a graph that resolves package.json imports and exports under those conditions.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minItems": 1
+      }
+    }
+  },
+  "required": ["tsconfigs"],
+  "additionalProperties": false
+}

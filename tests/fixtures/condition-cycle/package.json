@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#runtime": {
+      "bun": "./src/runtime-bun.ts",
+      "default": "./src/runtime-node.ts"
+    }
+  }
+}
