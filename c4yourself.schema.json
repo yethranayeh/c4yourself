@@ -28,6 +28,40 @@
         },
         "minItems": 1
       }
+    },
+    "rules": {
+      "description": "Folder rules. Each rule fails the check when a file matching a glob in `from` imports a file matching a glob in `never`. Every import counts, type-only and dynamic ones too. Globs are relative to this file: `*` matches within one folder or file name, `?` matches one character, and a `**` segment matches any number of folders.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "The rule's name, shown with each violation.",
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "description": "Globs for the files the rule applies to.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "never": {
+            "description": "Globs for the files those files never import.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        },
+        "required": ["name", "from", "never"],
+        "additionalProperties": false
+      }
     }
   },
   "required": ["tsconfigs"],

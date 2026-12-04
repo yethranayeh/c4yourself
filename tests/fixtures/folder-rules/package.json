@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#backend": {
+      "bun": "./src/operations/bun-backend.ts",
+      "default": "./src/shared/node-backend.ts"
+    }
+  }
+}

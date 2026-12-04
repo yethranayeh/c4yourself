@@ -2,6 +2,7 @@ import type { ConditionGraph, GraphGap, ImportGraph } from "../graph/build.ts";
 
 import { compareRecords, compareRecordStrings } from "../graph/build.ts";
 import { findCycles, type ImportCycle } from "./cycles.ts";
+import { ruleViolationFinder, type RuleCheck, type RuleViolation } from "./rules.ts";
 
 export type ConditionSet = ConditionGraph["conditions"];
 
@@ -10,11 +11,13 @@ type InConditionSets<T> = T & { conditions: Array<ConditionSet> };
 
 export type CycleFinding = InConditionSets<ImportCycle>;
 export type GapFinding = InConditionSets<GraphGap>;
+export type RuleViolationFinding = InConditionSets<RuleViolation>;
 
 export type CheckFindings = {
   passed: boolean;
   runtimeCycles: Array<CycleFinding>;
   gaps: Array<GapFinding>;
+  ruleViolations: Array<RuleViolationFinding>;
   dynamicCycles: Array<CycleFinding>;
 };
 
@@ -23,6 +26,7 @@ type GraphFindings = {
   runtime: Array<ImportCycle>;
   dynamic: Array<ImportCycle>;
   gaps: Array<GraphGap>;
+  violations: Array<RuleViolation>;
 };
 
 // The same finding in several condition sets becomes one finding that names every set
@@ -59,20 +63,33 @@ function compareCycles(left: ImportCycle, right: ImportCycle): number {
   return compareRecordStrings(left.files.join("\n"), right.files.join("\n"));
 }
 
-/** Checks every condition graph for runtime cycles and gaps, which fail, and dynamic cycles, which are only reported. */
-export function checkImportGraph(graph: ImportGraph): CheckFindings {
+const noRules: RuleCheck = { rules: [], folder: ".", cwd: "." };
+
+/**
+ * Checks every condition graph for runtime cycles, gaps and rule violations, which fail,
+ * and dynamic cycles, which are only reported.
+ */
+export function checkImportGraph(graph: ImportGraph, rules: RuleCheck = noRules): CheckFindings {
+  const violationsIn = ruleViolationFinder(rules);
   const perGraph = graph.graphs.map((conditionGraph) => ({
     conditions: conditionGraph.conditions,
     gaps: conditionGraph.gaps,
+    violations: violationsIn(conditionGraph),
     ...findCycles(conditionGraph),
   }));
   const runtimeCycles = mergeAcrossSets(perGraph, (findings) => findings.runtime, compareCycles);
   const gaps = mergeAcrossSets(perGraph, (findings) => findings.gaps, compareRecords);
+  const ruleViolations = mergeAcrossSets(
+    perGraph,
+    (findings) => findings.violations,
+    compareRecords,
+  );
   const dynamicCycles = mergeAcrossSets(perGraph, (findings) => findings.dynamic, compareCycles);
   return {
-    passed: runtimeCycles.length === 0 && gaps.length === 0,
+    passed: runtimeCycles.length === 0 && gaps.length === 0 && ruleViolations.length === 0,
     runtimeCycles,
     gaps,
+    ruleViolations,
     dynamicCycles,
   };
 }

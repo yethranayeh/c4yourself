@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ConditionGraph, GraphEdge } from "../src/graph/build.ts";
 import { findCycles } from "../src/check/cycles.ts";
+import { loadCheckConfig } from "../src/check/config.ts";
 import { checkImportGraph } from "../src/check/findings.ts";
+import { globToRegExp } from "../src/check/glob.ts";
 import { buildImportGraph } from "../src/graph/build.ts";
 
 const cliPath = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
@@ -100,7 +102,13 @@ describe("c4yourself check", () => {
     const result = runCheck(fixture("erased-cycle"));
     expect(result.exitCode).toBe(0);
     const findings = findingsOf("erased-cycle");
-    expect(findings).toEqual({ passed: true, runtimeCycles: [], gaps: [], dynamicCycles: [] });
+    expect(findings).toEqual({
+      passed: true,
+      runtimeCycles: [],
+      gaps: [],
+      ruleViolations: [],
+      dynamicCycles: [],
+    });
   });
 
   test("names the only condition set a cycle closes in, and lists a shared cycle once", () => {
@@ -195,7 +203,7 @@ describe("c4yourself check input errors", () => {
     ["no config", null],
     ["malformed JSON", "{"],
     ["an array", "[]"],
-    ["an unknown key", JSON.stringify({ tsconfigs: ["tsconfig.json"], rules: [] })],
+    ["an unknown key", JSON.stringify({ tsconfigs: ["tsconfig.json"], extra: [] })],
     ["no tsconfigs", JSON.stringify({})],
     ["an empty tsconfig list", JSON.stringify({ tsconfigs: [] })],
     [
@@ -227,5 +235,108 @@ describe("c4yourself check input errors", () => {
     const result = runCheck(fixturesPath, "--help");
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("--config");
+  });
+});
+
+describe("c4yourself check folder rules", () => {
+  const rulesFixture = fixture("folder-rules");
+
+  function ruleFindingsOf(configName: string) {
+    const config = loadCheckConfig(join(rulesFixture, configName));
+    const graph = buildImportGraph({
+      tsconfigs: config.tsconfigs,
+      conditionSets: [null, ...config.conditionSets],
+      cwd: rulesFixture,
+    });
+    return checkImportGraph(graph, {
+      rules: config.rules,
+      folder: config.folder,
+      cwd: rulesFixture,
+    });
+  }
+
+  test("fails on runtime and type-only imports across a rule, naming the sets of each", () => {
+    const findings = ruleFindingsOf("c4yourself.json");
+    expect(findings.passed).toBe(false);
+    expect(
+      findings.ruleViolations.map((violation) => [
+        violation.rule,
+        `${violation.from}:${violation.line} ${violation.specifier} ${violation.kind} ${violation.to}`,
+        violation.conditions,
+      ]),
+    ).toEqual([
+      [
+        "db never imports operations",
+        "src/db/backend.ts:1 #backend runtime src/operations/bun-backend.ts",
+        [["bun"]],
+      ],
+      [
+        "db never imports operations",
+        "src/db/row.ts:1 ../operations/task.js erased src/operations/task.ts",
+        [null, ["bun"]],
+      ],
+      [
+        "db never imports operations",
+        "src/db/store.ts:1 ../operations/normalize.js runtime src/operations/normalize.ts",
+        [null, ["bun"]],
+      ],
+    ]);
+  });
+
+  test("prints each violation's rule, edge and condition sets and exits 1", () => {
+    const result = runCheck(rulesFixture);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toBe("");
+    for (const fact of ["db never imports operations", "src/db/row.ts:1", "erased", "bun"]) {
+      expect(result.stdout).toContain(fact);
+    }
+  });
+
+  test("passes imports that no rule covers", () => {
+    const result = runCheck(rulesFixture, "--config", "c4yourself.allowed.json");
+    expect(result.exitCode).toBe(0);
+    expect(ruleFindingsOf("c4yourself.allowed.json").ruleViolations).toEqual([]);
+  });
+
+  test("matches globs against paths relative to the config file", () => {
+    const result = runCheck(fixturesPath, "--config", "folder-rules/c4yourself.json");
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain("folder-rules/src/db/store.ts:1");
+  });
+
+  test.each([
+    ["a rule without a name", { from: ["src/**"], never: ["lib/**"] }],
+    ["an empty name", { name: "", from: ["src/**"], never: ["lib/**"] }],
+    ["an unknown rule key", { name: "rule", from: ["src/**"], never: ["lib/**"], only: [] }],
+    ["an empty glob list", { name: "rule", from: [], never: ["lib/**"] }],
+    ["a missing glob list", { name: "rule", from: ["src/**"] }],
+    ["a rule that is not an object", "src/**"],
+  ])("exits 1 on stderr for %s", (_name, rule) => {
+    const folder = mkdtempSync(join(tmpdir(), "c4yourself-check-"));
+    temporaryFolders.push(folder);
+    const config = { tsconfigs: [join(rulesFixture, "tsconfig.json")], rules: [rule] };
+    writeFileSync(join(folder, "c4yourself.json"), JSON.stringify(config));
+    const result = runCheck(folder);
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toBe("");
+  });
+});
+
+describe("c4yourself check globs", () => {
+  test.each([
+    ["src/*.ts", "src/a.ts", true],
+    ["src/*.ts", "src/db/a.ts", false],
+    ["src/**", "src/db/deep/a.ts", true],
+    ["src/**/a.ts", "src/a.ts", true],
+    ["src/**/a.ts", "src/db/deep/a.ts", true],
+    ["**/a.ts", "src/db/a.ts", true],
+    ["src/?.ts", "src/a.ts", true],
+    ["src/?.ts", "src/ab.ts", false],
+    ["./src/a.ts", "src/a.ts", true],
+    ["src/a.ts", "src/a-ts", false],
+    ["src/db/**", "src/dbx/a.ts", false],
+  ])("%s matching %s is %p", (glob, path, matches) => {
+    expect(globToRegExp(glob).test(path)).toBe(matches);
   });
 });

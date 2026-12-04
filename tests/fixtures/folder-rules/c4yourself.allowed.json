@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../c4yourself.schema.json",
+  "tsconfigs": ["tsconfig.json"],
+  "conditionSets": [["bun"]],
+  "rules": [
+    {
+      "name": "operations never import shared",
+      "from": ["src/operations/*.ts"],
+      "never": ["./src/shared/**"]
+    }
+  ]
+}

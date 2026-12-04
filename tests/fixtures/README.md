@@ -19,3 +19,4 @@ Shared config (`tsconfig.base.json` and `package.json`) lives in this folder. A 
 | `conditions`      | `#runtime` import with `bun` and `default` condition branches.                                                                                  |
 | `workspace`       | App importing a sibling package whose `tsconfig` `paths` point to built declarations; copied to a temp dir and linked like a workspace install. |
 | `condition-cycle` | A cycle in every condition set, and a cycle through a `#runtime` import that closes only under the `bun` condition.                             |
+| `folder-rules`    | `db` imports `operations` at runtime, type-only, and through `#backend` under `bun` only. `c4yourself.allowed.json` has a rule it keeps.        |
