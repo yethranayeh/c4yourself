@@ -1,7 +1,10 @@
+import type { OutputMapping, ResolveContext } from "./resolve.ts";
+
 import { relative, resolve, sep } from "node:path";
 import ts from "typescript";
+
 import { collectImportSites, type EdgeKind } from "./import-sites.ts";
-import { isInNodeModules, resolveSpecifier, type ResolveContext } from "./resolve.ts";
+import { isInNodeModules, outputMappingOf, resolveSpecifier } from "./resolve.ts";
 
 export const graphFormatVersion = 1;
 
@@ -19,7 +22,7 @@ export type GraphExternal = {
   kind: EdgeKind;
   module: string;
 };
-export type GapReason = "unresolved" | "computed";
+export type GapReason = "unresolved" | "computed" | "declaration-without-source";
 export type GraphGap = {
   from: string;
   line: number;
@@ -195,6 +198,7 @@ function sortedRecords<T extends RecordFields>(records: Map<string, T>): Array<T
 
 type GraphRun = {
   configs: Array<LoadedConfig>;
+  mappings: Array<OutputMapping>;
   toOutputPath: (file: string) => string;
 };
 
@@ -219,6 +223,7 @@ function buildConditionGraph(run: GraphRun, conditions: Array<string> | null): C
       program,
       host,
       cache,
+      mappings: run.mappings,
       ambientModules: ambientModuleLoader(program),
       records,
       toOutputPath: run.toOutputPath,
@@ -248,7 +253,10 @@ function compareRecordStrings(left: string, right: string): number {
 export function buildImportGraph(options: BuildGraphOptions): ImportGraph {
   const toOutputPath = (file: string) => relative(options.cwd, file).split(sep).join("/");
   const configs = options.tsconfigs.map(loadConfig);
-  const run = { configs, toOutputPath };
+  const mappings = configs.flatMap(
+    (config) => outputMappingOf(config.path, config.parsed.options) ?? [],
+  );
+  const run = { configs, mappings, toOutputPath };
   return {
     formatVersion: graphFormatVersion,
     tsconfigs: configs.map((config) => toOutputPath(config.path)),

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -177,6 +177,50 @@ describe("c4yourself graph", () => {
     const second = runGraph(fixture("computed"), "tsconfig.json");
     expect(first.exitCode).toBe(0);
     expect(second.stdout).toBe(first.stdout);
+  });
+});
+
+describe("c4yourself graph on a workspace", () => {
+  const configs = ["packages/app/tsconfig.json", "packages/lib/tsconfig.json"];
+
+  // Links the package the way a workspace install does
+  function workspaceCopy(): string {
+    const folder = copyFixture("workspace");
+    const scope = join(folder, "packages/app/node_modules/@fixture");
+    mkdirSync(scope, { recursive: true });
+    symlinkSync(join(folder, "packages/lib"), join(scope, "lib"));
+    return folder;
+  }
+
+  test("maps a paths entry for built declarations back to the package source", () => {
+    const graph = onlyGraph(workspaceCopy(), ...configs);
+    expect(edgeLines(graph)).toContain("packages/app/src/main.ts -> packages/lib/index.ts runtime");
+    expect(graph.nodes.filter((node) => node.includes("/build/"))).toEqual([]);
+    expect(graph.complete).toBe(true);
+  });
+
+  test("resolves the package name to source when the built declarations are missing", () => {
+    const folder = workspaceCopy();
+    rmSync(join(folder, "packages/lib/build"), { recursive: true });
+    const graph = onlyGraph(folder, ...configs);
+    expect(edgeLines(graph)).toContain("packages/app/src/main.ts -> packages/lib/index.ts runtime");
+    expect(graph.complete).toBe(true);
+  });
+
+  test("reports a built declaration whose source is missing as a gap", () => {
+    const folder = workspaceCopy();
+    rmSync(join(folder, "packages/lib/index.ts"));
+    const graph = onlyGraph(folder, ...configs);
+    expect(graph.complete).toBe(false);
+    expect(graph.gaps).toEqual([
+      {
+        from: "packages/app/src/main.ts",
+        line: 1,
+        specifier: "@fixture/lib",
+        kind: "runtime",
+        reason: "declaration-without-source",
+      },
+    ]);
   });
 });
 

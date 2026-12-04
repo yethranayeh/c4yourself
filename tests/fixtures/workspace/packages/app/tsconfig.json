@@ -1,0 +1,9 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@fixture/lib": ["../lib/build/index.d.ts"]
+    }
+  },
+  "include": ["src"]
+}
