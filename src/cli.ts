@@ -31,7 +31,11 @@ function usageError(message: string): number {
 }
 
 function run(args: Array<string>): number {
-  const io = { stdout: (text: string) => process.stdout.write(text), usageError };
+  const io = {
+    stdout: (text: string) => process.stdout.write(text),
+    stderr: (text: string) => process.stderr.write(text),
+    usageError,
+  };
   if (args[0] === "graph") {
     return runGraph(args.slice(1), io);
   }

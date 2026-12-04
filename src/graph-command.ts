@@ -16,7 +16,11 @@ Options:
   -h, --help            Show this help.
 `;
 
-export type CommandIo = { stdout: (text: string) => void; usageError: (message: string) => number };
+export type CommandIo = {
+  stdout: (text: string) => void;
+  stderr: (text: string) => void;
+  usageError: (message: string) => number;
+};
 
 function parseConditionSet(value: string): Array<string> {
   return value

@@ -35,7 +35,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function readJson(path: string): unknown {
   if (!existsSync(path)) {
-    throw new GraphInputError(`config not found: ${path}`);
+    throw new GraphInputError(`config not found: ${path}`, "not_found");
   }
 
   try {

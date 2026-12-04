@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { defaultConfigFile, loadCheckConfig } from "./check/config.ts";
 import { checkImportGraph } from "./check/findings.ts";
 import { formatFindingsText } from "./check/text.ts";
-import { buildImportGraph, GraphInputError } from "./graph/build.ts";
+import { buildImportGraph, GraphInputError, type InputErrorCode } from "./graph/build.ts";
 import type { CommandIo } from "./graph-command.ts";
 
 export const checkHelpText = `Usage: c4yourself check [options]
@@ -52,24 +52,51 @@ themselves.
 
 Exits 0 when the check passes and 1 when it fails or cannot run.
 
+With --json, stdout gets one JSON document with the findings: passed,
+runtimeCycles, gaps, ruleViolations and dynamicCycles, each finding with
+the condition sets it was found in. A run that cannot complete prints
+{ "error": { "code", "message" } } on stderr instead, with the code
+not_found (the config or a tsconfig is missing), invalid_input (bad
+arguments, config or tsconfig) or internal (anything else).
+
 Options:
   --config <file>  The config file. Default: ${defaultConfigFile} in the
                    working directory.
+  --json           Print findings and errors as JSON.
   -h, --help       Show this help.
 `;
 
-export function runCheck(args: Array<string>, io: CommandIo): number {
+/** The version of the --json findings document. */
+export const checkFormatVersion = 1;
+
+const jsonFlag = "--json";
+
+type CheckErrorCode = InputErrorCode | "internal";
+
+function failWith(io: CommandIo, json: boolean, error: { code: CheckErrorCode; message: string }) {
+  if (json) {
+    io.stderr(
+      `${JSON.stringify({ error: { code: error.code, message: error.message } }, null, 2)}\n`,
+    );
+    return 1;
+  }
+
+  return io.usageError(error.message);
+}
+
+function runCheckCommand(args: Array<string>, io: CommandIo): number {
   let parsed;
   try {
     parsed = parseArgs({
       args,
       options: {
         config: { type: "string" },
+        json: { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
     });
   } catch (error) {
-    return io.usageError((error as Error).message);
+    throw new GraphInputError((error as Error).message);
   }
 
   if (parsed.values.help) {
@@ -77,23 +104,38 @@ export function runCheck(args: Array<string>, io: CommandIo): number {
     return 0;
   }
 
-  try {
-    const config = loadCheckConfig(parsed.values.config ?? defaultConfigFile);
-    const graph = buildImportGraph({
-      tsconfigs: config.tsconfigs,
-      conditionSets: [null, ...config.conditionSets],
-      cwd: process.cwd(),
-    });
-    const findings = checkImportGraph(graph, {
-      rules: config.rules,
-      folder: config.folder,
-      cwd: process.cwd(),
-    });
+  const config = loadCheckConfig(parsed.values.config ?? defaultConfigFile);
+  const graph = buildImportGraph({
+    tsconfigs: config.tsconfigs,
+    conditionSets: [null, ...config.conditionSets],
+    cwd: process.cwd(),
+  });
+  const findings = checkImportGraph(graph, {
+    rules: config.rules,
+    folder: config.folder,
+    cwd: process.cwd(),
+  });
+  if (parsed.values.json) {
+    io.stdout(`${JSON.stringify({ formatVersion: checkFormatVersion, ...findings }, null, 2)}\n`);
+  } else {
     io.stdout(formatFindingsText(findings));
-    return findings.passed ? 0 : 1;
+  }
+  return findings.passed ? 0 : 1;
+}
+
+export function runCheck(args: Array<string>, io: CommandIo): number {
+  // Read before parsing, so a run whose arguments do not parse still reports in JSON
+  const json = args.includes(jsonFlag);
+  try {
+    return runCheckCommand(args, io);
   } catch (error) {
     if (error instanceof GraphInputError) {
-      return io.usageError(error.message);
+      return failWith(io, json, error);
+    }
+
+    if (json) {
+      const message = error instanceof Error ? error.message : String(error);
+      return failWith(io, json, { code: "internal", message });
     }
 
     throw error;

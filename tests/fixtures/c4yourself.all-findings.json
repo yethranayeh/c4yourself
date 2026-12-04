@@ -1,0 +1,17 @@
+{
+  "$schema": "../../c4yourself.schema.json",
+  "tsconfigs": [
+    "static-cycle/tsconfig.json",
+    "unresolved/tsconfig.json",
+    "dynamic-cycle/tsconfig.json",
+    "folder-rules/tsconfig.json"
+  ],
+  "conditionSets": [["bun"]],
+  "rules": [
+    {
+      "name": "db never imports operations",
+      "from": ["folder-rules/src/db/**"],
+      "never": ["folder-rules/src/operations/**"]
+    }
+  ]
+}

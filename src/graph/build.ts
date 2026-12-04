@@ -55,8 +55,18 @@ export type BuildGraphOptions = {
   cwd: string;
 };
 
+/** Whether an input is missing or present but unusable. */
+export type InputErrorCode = "not_found" | "invalid_input";
+
 /** A problem with the input, such as a tsconfig that cannot be read. */
-export class GraphInputError extends Error {}
+export class GraphInputError extends Error {
+  readonly code: InputErrorCode;
+
+  constructor(message: string, code: InputErrorCode = "invalid_input") {
+    super(message);
+    this.code = code;
+  }
+}
 
 type LoadedConfig = { path: string; parsed: ts.ParsedCommandLine };
 
@@ -78,7 +88,7 @@ function failOnDiagnostics(diagnostics: ReadonlyArray<ts.Diagnostic>) {
 function loadConfig(path: string): LoadedConfig {
   const absolutePath = resolve(path);
   if (!ts.sys.fileExists(absolutePath)) {
-    throw new GraphInputError(`tsconfig not found: ${path}`);
+    throw new GraphInputError(`tsconfig not found: ${path}`, "not_found");
   }
   const host: ts.ParseConfigFileHost = {
     ...ts.sys,
