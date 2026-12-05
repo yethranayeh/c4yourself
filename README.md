@@ -53,7 +53,7 @@ Then run:
 npx c4yourself check
 ```
 
-The check fails with exit code 1 on an import cycle made only of runtime imports, on an import it cannot resolve, and on an import that breaks a rule. A cycle that only closes through a `dynamic` edge is reported without failing, and a cycle that needs a type-only import is ignored. Every finding names each file, line and import involved. `--json` prints the findings as JSON.
+The check fails with exit code 1 on an import cycle made only of runtime imports, on an import it cannot resolve, and on an import that breaks a rule. A cycle that only closes through a `dynamic` edge is reported without failing, and a cycle that needs a type-only import is ignored. Every finding names each file, line and import involved. Findings print like compiler diagnostics with the source line quoted, colored on a terminal and plain when piped or when `NO_COLOR` is set, and `--color always` or `--color never` overrides that. `--json` prints the findings as JSON.
 
 ## License
 

@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 
+import { colorEnabled, parseColorWhen } from "./check/color.ts";
 import { defaultConfigFile, loadCheckConfig } from "./check/config.ts";
 import { checkImportGraph } from "./check/findings.ts";
 import { formatFindingsText } from "./check/text.ts";
@@ -64,6 +65,9 @@ Options:
   --config <file>  The config file. Default: ${defaultConfigFile} in the
                    working directory.
   --json           Print findings and errors as JSON.
+  --color <when>   When to color the diagnostics: auto, always or never.
+                   Default: auto, which colors a terminal and respects
+                   NO_COLOR. --json output is never colored.
   -h, --help       Show this help.
 `;
 
@@ -93,6 +97,7 @@ function runCheckCommand(args: Array<string>, io: CommandIo): number {
       options: {
         config: { type: "string" },
         json: { type: "boolean" },
+        color: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -103,6 +108,11 @@ function runCheckCommand(args: Array<string>, io: CommandIo): number {
   if (parsed.values.help) {
     io.stdout(checkHelpText);
     return 0;
+  }
+
+  const colorWhen = parseColorWhen(parsed.values.color ?? "auto");
+  if (colorWhen === undefined) {
+    throw new GraphInputError("--color must be auto, always or never");
   }
 
   const config = loadCheckConfig(parsed.values.config ?? defaultConfigFile);
@@ -119,7 +129,15 @@ function runCheckCommand(args: Array<string>, io: CommandIo): number {
   if (parsed.values.json) {
     io.stdout(`${JSON.stringify({ formatVersion: checkFormatVersion, ...findings }, null, 2)}\n`);
   } else {
-    io.stdout(formatFindingsText(findings));
+    io.stdout(
+      formatFindingsText(findings, {
+        cwd: process.cwd(),
+        color: colorEnabled(colorWhen, {
+          isTTY: process.stdout.isTTY === true,
+          env: process.env,
+        }),
+      }),
+    );
   }
   return findings.passed ? 0 : 1;
 }

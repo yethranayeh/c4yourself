@@ -319,7 +319,7 @@ describe("c4yourself check folder rules", () => {
     const result = runCheck(rulesFixture);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toBe("");
-    for (const fact of ["db never imports operations", "src/db/row.ts:1", "erased", "bun"]) {
+    for (const fact of ["db never imports operations", "src/db/row.ts:1", "type-only", "bun"]) {
       expect(result.stdout).toContain(fact);
     }
   });
