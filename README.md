@@ -22,7 +22,15 @@ c4yourself reads your project with your project's own TypeScript, so `typescript
 npx c4yourself graph tsconfig.json
 ```
 
-This prints the import graph of the files the tsconfig includes as JSON: `nodes`, `edges` with their kind (`runtime`, `erased` for type-only imports, or `dynamic` for `import()`), `gaps` for imports it could not resolve, and `externals` for built-in and installed packages. Imports resolve the way TypeScript resolves them, including `paths`, workspace packages and package.json `imports` and `exports`. Each `--conditions bun` (or any other condition set) adds a graph that resolves conditional imports with that set.
+This prints the import graph of the files the tsconfig includes as JSON: `nodes`, `edges` with their kind (`runtime`, `erased` for type-only imports, or `dynamic`), `gaps` for imports it could not resolve, and `externals` for built-in and installed packages. Imports resolve the way TypeScript resolves them, including `paths`, workspace packages and package.json `imports` and `exports`. Each `--conditions bun` (or any other condition set) adds a graph that resolves conditional imports with that set.
+
+The kind says whether an import can hold up loading. Node is the reference.
+
+- An `import()` is `runtime` when its file has a top-level `await`, `for await` or `await using`, and `dynamic` otherwise. A module that awaits an `import()` of its own cycle while it loads never finishes loading. An `import()` that nothing awaits at load settles after the cycle has loaded.
+- A `require()` or `import x = require()` is `runtime` where it runs at load and `dynamic` inside a function body or parameters, including methods, constructors, accessors and instance field initializers. Static blocks, static field initializers, decorators, computed member names, class heritage clauses and immediately invoked function bodies run at load.
+- `import defer` is `runtime`.
+
+The rule reads one file at a time and does not follow calls. An `import()` awaited at load from another file passes, and so does a function holding `require()` that runs during loading. A file with an unrelated top-level await fails on its `import()` calls, and so does a call to a local function named `require`.
 
 ## Check imports
 
@@ -45,7 +53,7 @@ Then run:
 npx c4yourself check
 ```
 
-The check fails with exit code 1 on an import cycle made only of runtime imports, on an import it cannot resolve, and on an import that breaks a rule. A cycle that only closes through a dynamic `import()` is reported without failing, and a cycle that needs a type-only import is ignored. Every finding names each file, line and import involved. `--json` prints the findings as JSON.
+The check fails with exit code 1 on an import cycle made only of runtime imports, on an import it cannot resolve, and on an import that breaks a rule. A cycle that only closes through a `dynamic` edge is reported without failing, and a cycle that needs a type-only import is ignored. Every finding names each file, line and import involved. `--json` prints the findings as JSON.
 
 ## License
 

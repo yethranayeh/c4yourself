@@ -15,8 +15,9 @@ Fails on:
   - an import cycle made only of runtime edges
   - a gap: an import that cannot be resolved or has a computed specifier
   - an import that breaks a rule from the config file
-Reports without failing an import cycle that needs a dynamic import() to
-close. Ignores cycles that need a type-only import.
+Reports without failing an import cycle that needs a dynamic edge to close:
+an import() in a file without top-level await, or a require() inside a
+function. Ignores cycles that need a type-only import.
 
 Each cycle is listed once per group of files that import each other, with
 every step's file, line, specifier and kind. A finding that appears in

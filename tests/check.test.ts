@@ -151,6 +151,38 @@ describe("c4yourself check", () => {
   });
 });
 
+describe("c4yourself check load timing of import() and require()", () => {
+  test.each([
+    ["await-import-cycle", "fail"],
+    ["awaited-helper-cycle", "fail"],
+    ["static-block-cycle", "note"],
+    ["static-field-cycle", "fail"],
+    ["computed-key-cycle", "fail"],
+    ["lazy-back-edge", "note"],
+    // Known false fail: the file's top-level await is unrelated to its import()
+    ["unrelated-await-lazy-import", "fail"],
+    ["unrelated-await-unawaited-import", "fail"],
+    ["require-called-later", "note"],
+    // Known false pass: the function holding require() is called during loading
+    ["require-called-at-load", "note"],
+    ["require-esm-cycle", "fail"],
+    ["commonjs-import-call", "note"],
+    ["import-defer-cycle", "fail"],
+    // Known false fail: a local function named require
+    ["local-require-cycle", "fail"],
+  ])("%s gives a %s", (name, expected) => {
+    const findings = findingsOf(name);
+    const outcome = {
+      passed: findings.passed,
+      runtimeCycles: findings.runtimeCycles.length,
+      dynamicCycles: findings.dynamicCycles.length,
+    };
+    const failed = { passed: false, runtimeCycles: 1, dynamicCycles: 0 };
+    const noted = { passed: true, runtimeCycles: 0, dynamicCycles: 1 };
+    expect(outcome).toEqual(expected === "fail" ? failed : noted);
+  });
+});
+
 describe("c4yourself check cycle search", () => {
   function edge(from: string, to: string, kind: GraphEdge["kind"] = "runtime"): GraphEdge {
     return { from, line: 1, specifier: `./${to}`, kind, to };

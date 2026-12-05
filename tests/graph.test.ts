@@ -154,11 +154,28 @@ describe("c4yourself graph", () => {
     expect(graph.complete).toBe(false);
     expect(graph.gaps.map((gap) => [gap.line, gap.kind, gap.reason])).toEqual([
       [5, "dynamic", "computed"],
-      [6, "runtime", "computed"],
+      [6, "dynamic", "computed"],
     ]);
     expect(edgeLines(graph)).toEqual([
       "src/main.ts -> src/target.ts dynamic",
-      "src/main.ts -> src/target.ts runtime",
+      "src/main.ts -> src/target.ts dynamic",
+    ]);
+  });
+
+  test("records require() as runtime where it runs at load and dynamic inside a function", () => {
+    const graph = onlyGraph(fixture("require-positions"), "tsconfig.json");
+    expect(graph.edges.map((edge) => [edge.line, edge.kind])).toEqual([
+      [4, "runtime"],
+      [5, "dynamic"],
+      [6, "runtime"],
+      [8, "runtime"],
+      [9, "runtime"],
+      [11, "runtime"],
+      [13, "dynamic"],
+      [14, "runtime"],
+      [15, "runtime"],
+      [16, "dynamic"],
+      [22, "dynamic"],
     ]);
   });
 

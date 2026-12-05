@@ -1,0 +1,4 @@
+{
+  "$schema": "../../../c4yourself.schema.json",
+  "tsconfigs": ["tsconfig.json"]
+}
