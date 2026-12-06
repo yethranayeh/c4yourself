@@ -134,11 +134,21 @@ export function packageOf(index: PackageIndex, file: string): PackageEntry {
   return index.packagesByDirectory.get(posix.dirname(path)) ?? cwdEntry;
 }
 
-function zeroKinds(): AggregateKinds {
+export type FolderPlacement = { package: PackageEntry; folder: string };
+
+export function placeInPackage(index: PackageIndex, file: string): FolderPlacement {
+  const packageEntry = packageOf(index, file);
+  const path = relativeToCwd(index.cwd, file);
+  // Outside the cwd there is no folder tree, so the package id is the folder
+  const folder = isOutsideCwd(path) ? packageEntry.id : posix.dirname(path);
+  return { package: packageEntry, folder };
+}
+
+export function zeroKinds(): AggregateKinds {
   return { runtime: 0, erased: 0, dynamic: 0 };
 }
 
-function zeroGaps(): AggregateGapCounts {
+export function zeroGaps(): AggregateGapCounts {
   return { unresolved: 0, computed: 0, "declaration-without-source": 0 };
 }
 
@@ -192,12 +202,12 @@ function hasCycle(files: Array<string>, adjacency: Map<string, Array<string>>): 
   return false;
 }
 
-function compareEdges(left: AggregateEdge, right: AggregateEdge): number {
+export function compareEdges(left: AggregateEdge, right: AggregateEdge): number {
   const byFrom = compareRecordStrings(left.from, right.from);
   return byFrom === 0 ? compareRecordStrings(left.to, right.to) : byFrom;
 }
 
-function compareExternals(left: AggregateExternal, right: AggregateExternal): number {
+export function compareExternals(left: AggregateExternal, right: AggregateExternal): number {
   const byFrom = compareRecordStrings(left.from, right.from);
   return byFrom === 0 ? compareRecordStrings(left.module, right.module) : byFrom;
 }
@@ -307,14 +317,18 @@ export function aggregateConditionGraph(
   };
 }
 
-export function aggregateImportGraph(graph: ImportGraph, cwd: string): AggregatedImportGraph {
+export function packageIndexForGraph(graph: ImportGraph, cwd: string): PackageIndex {
   const files = new Set<string>();
   for (const conditionGraph of graph.graphs) {
     for (const file of conditionGraph.nodes) {
       files.add(file);
     }
   }
-  const index = buildPackageIndex(cwd, files);
+  return buildPackageIndex(cwd, files);
+}
+
+export function aggregateImportGraph(graph: ImportGraph, cwd: string): AggregatedImportGraph {
+  const index = packageIndexForGraph(graph, cwd);
   return {
     formatVersion: 2,
     level: "packages",

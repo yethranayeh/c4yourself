@@ -221,7 +221,7 @@ describe("c4yourself graph --level packages", () => {
   });
 
   test("rejects unknown levels", () => {
-    for (const level of ["bogus", "folders"]) {
+    for (const level of ["bogus"]) {
       const result = runGraph(fixture("static-cycle"), "--level", level, "tsconfig.json");
       expect(result.exitCode).toBe(1);
       expect(result.stdout).toBe("");

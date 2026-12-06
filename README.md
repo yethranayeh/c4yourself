@@ -44,6 +44,20 @@ A package is the nearest `package.json` at or below the working directory. Its f
 
 The output is a new document with `formatVersion` 2 and `level` `packages`. Its `nodes` carry the file count, gap counts by reason, internal import counts and whether the package contains an import cycle made of runtime and dynamic imports, its `edges` carry counts for each import kind between packages, and its `externals` carry counts per package and module. The package graph is derived on demand from the file graph and is never stored. Without `--level`, the output stays the file graph with `formatVersion` 1.
 
+### Aggregate by folder
+
+Add `--level folders` to build one folder tree per package:
+
+```sh
+npx c4yourself graph --level folders tsconfig.json
+```
+
+The output has `formatVersion` 2 and `level` `folders`. Each package that has files is a root with a null `parent`, so nested packages make the document a forest. A nested package is its own root and never appears in the parent package tree. A root's `id` is the package id from the packages level and its `name` is the package name. A subfolder's `id` is its path from the working directory, its `name` is the last path segment, and its `parent` is the folder above it. Only folders that hold a file, directly or below them, appear.
+
+Folder nodes carry the number of files under them, gap counts by reason, and internal import counts for imports whose two ends are both under the folder. Edges carry per-kind counts at the folder where the two ends first split, and they never cross a package boundary. When one end is directly in that folder, the edge starts or ends there. Imports between packages stay in the packages document. Externals attach to the file's immediate folder. Files outside the working directory join the `.` package and clamp to its root.
+
+There is no cycle flag at the folder level yet. The packages level already flags cycles. The folder graph is derived on demand from the file graph and is never stored.
+
 ## Check imports
 
 Add a `c4yourself.json` to your project:

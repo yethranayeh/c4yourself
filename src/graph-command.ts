@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
-import { aggregateImportGraph } from "./graph/aggregate.ts";
-import { buildImportGraph, GraphInputError } from "./graph/build.ts";
+import { aggregateImportGraph, type AggregatedImportGraph } from "./graph/aggregate.ts";
+import { buildImportGraph, GraphInputError, type ImportGraph } from "./graph/build.ts";
+import { aggregateFolderGraph, type FolderImportGraph } from "./graph/folders.ts";
 
 export const graphHelpText = `Usage: c4yourself graph [options] <tsconfig>...
 
@@ -14,9 +15,10 @@ imports and exports under those conditions instead.
 Options:
   --conditions <names>  A comma-separated condition set, such as bun or
                         browser,worker. Repeat for more sets.
-  --level <level>       Aggregate the output. The only level is 'packages',
-                        which groups files by the nearest package.json at or
-                        below the working directory.
+  --level <level>       Aggregate the output. 'packages' groups files by the
+                        nearest package.json at or below the working
+                        directory. 'folders' builds one folder tree per
+                        package.
   -h, --help            Show this help.
 `;
 
@@ -46,8 +48,12 @@ function printGraph(options: GraphOutputOptions, io: CommandIo): number {
       conditionSets: options.conditionSets,
       cwd: process.cwd(),
     });
-    const output =
-      options.level === "packages" ? aggregateImportGraph(graph, process.cwd()) : graph;
+    let output: ImportGraph | AggregatedImportGraph | FolderImportGraph = graph;
+    if (options.level === "folders") {
+      output = aggregateFolderGraph(graph, process.cwd());
+    } else if (options.level === "packages") {
+      output = aggregateImportGraph(graph, process.cwd());
+    }
     io.stdout(`${JSON.stringify(output, null, 2)}\n`);
     return 0;
   } catch (error) {
@@ -81,7 +87,7 @@ export function runGraph(args: Array<string>, io: CommandIo): number {
   }
 
   const level = parsed.values.level;
-  if (level !== undefined && level !== "packages") {
+  if (level !== undefined && level !== "packages" && level !== "folders") {
     return io.usageError(`unknown level '${level}'`);
   }
 

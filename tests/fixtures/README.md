@@ -36,3 +36,5 @@ Shared config (`tsconfig.base.json` and `package.json`) lives in this folder. A 
 | `import-defer-cycle`               | Cycle closed by `import defer`. Fails.                                                                                                          |
 | `local-require-cycle`              | Cycle through a call to a local function named `require`. Fails, a known false fail.                                                            |
 | `aggregate-cycles`                 | Package aggregation with internal runtime, erased, dynamic and mixed cycles, a cycle that leaves the package, and two packages sharing a name.  |
+| `folder-tree`                      | Package-rooted folder forest with pass-through ancestors and an edge split at a non-root folder.                                                |
+| `nested-package`                   | Nested packages as separate roots with no cross-package folder edge.                                                                            |
