@@ -1,6 +1,6 @@
 {
   "name": "c4yourself",
-  "version": "0.3.0",
+  "version": "0.3.0-dev",
   "description": "A map of a TypeScript codebase generated from its code",
   "keywords": [
     "architecture",
@@ -28,6 +28,12 @@
     "c4yourself.schema.json"
   ],
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "scripts": {
     "build": "bun scripts/build.ts",
     "format": "oxfmt src tests scripts README.md package.json tsconfig.json tsconfig.build.json .oxlintrc.json c4yourself.schema.json",

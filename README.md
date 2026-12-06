@@ -58,6 +58,46 @@ Folder nodes carry the number of files under them, gap counts by reason, and int
 
 There is no cycle flag at the folder level yet. The packages level already flags cycles. The folder graph is derived on demand from the file graph and is never stored.
 
+## Query one node
+
+Ask for one node's neighbours at any level with `query`:
+
+```sh
+npx c4yourself query src/a/deep/x.ts tsconfig.json
+npx c4yourself query src/a --level folders tsconfig.json
+npx c4yourself query packages/lib --level packages packages/app/tsconfig.json packages/lib/tsconfig.json
+```
+
+The node is matched by its id in the graph at the chosen level, and one leading `./` is ignored. An id that is not in the graph at the requested level fails with exit code 1.
+
+At the file level, `imports` and `importedBy` hold one record per import site with its `specifier`, `line` and `kind`, `externals` hold the external modules the file imports, and `gaps` hold the imports it cannot resolve with their reason:
+
+```json
+{
+  "formatVersion": 2,
+  "kind": "neighbours",
+  "level": "files",
+  "tsconfigs": ["tsconfig.json"],
+  "graphs": [
+    {
+      "conditions": null,
+      "complete": true,
+      "node": { "id": "src/a/deep/x.ts" },
+      "imports": [
+        { "to": "src/b/deep/y.ts", "specifier": "../../b/deep/y.js", "line": 1, "kind": "runtime" }
+      ],
+      "importedBy": [],
+      "externals": [],
+      "gaps": []
+    }
+  ]
+}
+```
+
+At the package and folder levels the edges become per-kind counts keyed by the other node, and the externals become counts per module. At the folder level `children` lists the folders directly below the node. The queried node is the document's own node record, so an aggregate level carries its file count, gap counts and internal counts.
+
+The answer is a view of the same document at that level, built by the same code and never stored, so the same tree gives the same bytes.
+
 ## Check imports
 
 Add a `c4yourself.json` to your project:

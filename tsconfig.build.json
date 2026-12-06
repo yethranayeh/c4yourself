@@ -11,7 +11,7 @@
     "rewriteRelativeImportExtensions": true,
     "noEmit": false,
     "noEmitOnError": true,
-    "declaration": false
+    "declaration": true
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"]
