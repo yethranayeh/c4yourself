@@ -1,6 +1,6 @@
 {
   "name": "c4yourself",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A map of a TypeScript codebase generated from its code",
   "keywords": [
     "architecture",
