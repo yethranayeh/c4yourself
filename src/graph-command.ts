@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { aggregateImportGraph } from "./graph/aggregate.ts";
 import { buildImportGraph, GraphInputError } from "./graph/build.ts";
 
 export const graphHelpText = `Usage: c4yourself graph [options] <tsconfig>...
@@ -13,6 +14,9 @@ imports and exports under those conditions instead.
 Options:
   --conditions <names>  A comma-separated condition set, such as bun or
                         browser,worker. Repeat for more sets.
+  --level <level>       Aggregate the output. The only level is 'packages',
+                        which groups files by the nearest package.json at or
+                        below the working directory.
   -h, --help            Show this help.
 `;
 
@@ -29,6 +33,32 @@ function parseConditionSet(value: string): Array<string> {
     .filter((name) => name !== "");
 }
 
+type GraphOutputOptions = {
+  tsconfigs: Array<string>;
+  conditionSets: Array<Array<string> | null>;
+  level: string | undefined;
+};
+
+function printGraph(options: GraphOutputOptions, io: CommandIo): number {
+  try {
+    const graph = buildImportGraph({
+      tsconfigs: options.tsconfigs,
+      conditionSets: options.conditionSets,
+      cwd: process.cwd(),
+    });
+    const output =
+      options.level === "packages" ? aggregateImportGraph(graph, process.cwd()) : graph;
+    io.stdout(`${JSON.stringify(output, null, 2)}\n`);
+    return 0;
+  } catch (error) {
+    if (error instanceof GraphInputError) {
+      return io.usageError(error.message);
+    }
+
+    throw error;
+  }
+}
+
 export function runGraph(args: Array<string>, io: CommandIo): number {
   let parsed;
   try {
@@ -36,6 +66,7 @@ export function runGraph(args: Array<string>, io: CommandIo): number {
       args,
       options: {
         conditions: { type: "string", multiple: true },
+        level: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
       allowPositionals: true,
@@ -49,6 +80,11 @@ export function runGraph(args: Array<string>, io: CommandIo): number {
     return 0;
   }
 
+  const level = parsed.values.level;
+  if (level !== undefined && level !== "packages") {
+    return io.usageError(`unknown level '${level}'`);
+  }
+
   if (parsed.positionals.length === 0) {
     return io.usageError("graph needs at least one tsconfig file");
   }
@@ -58,19 +94,8 @@ export function runGraph(args: Array<string>, io: CommandIo): number {
     return io.usageError("--conditions needs at least one condition name");
   }
 
-  try {
-    const graph = buildImportGraph({
-      tsconfigs: parsed.positionals,
-      conditionSets: [null, ...explicitSets],
-      cwd: process.cwd(),
-    });
-    io.stdout(`${JSON.stringify(graph, null, 2)}\n`);
-    return 0;
-  } catch (error) {
-    if (error instanceof GraphInputError) {
-      return io.usageError(error.message);
-    }
-
-    throw error;
-  }
+  return printGraph(
+    { tsconfigs: parsed.positionals, conditionSets: [null, ...explicitSets], level },
+    io,
+  );
 }

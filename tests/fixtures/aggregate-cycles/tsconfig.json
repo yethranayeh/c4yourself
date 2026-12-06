@@ -1,0 +1,4 @@
+{
+  "extends": "../tsconfig.base.json",
+  "include": ["dynamic", "erased", "leaving-a", "leaving-b", "mixed", "runtime"]
+}

@@ -35,3 +35,4 @@ Shared config (`tsconfig.base.json` and `package.json`) lives in this folder. A 
 | `commonjs-import-call`             | CommonJS cycle closed by an `import()` in a `.cts` file. Note.                                                                                  |
 | `import-defer-cycle`               | Cycle closed by `import defer`. Fails.                                                                                                          |
 | `local-require-cycle`              | Cycle through a call to a local function named `require`. Fails, a known false fail.                                                            |
+| `aggregate-cycles`                 | Package aggregation with internal runtime, erased, dynamic and mixed cycles, a cycle that leaves the package, and two packages sharing a name.  |

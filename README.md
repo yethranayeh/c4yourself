@@ -32,6 +32,18 @@ The kind says whether an import can hold up loading. Node is the reference.
 
 The rule reads one file at a time and does not follow calls. An `import()` awaited at load from another file passes, and so does a function holding `require()` that runs during loading. A file with an unrelated top-level await fails on its `import()` calls, and so does a call to a local function named `require`.
 
+### Aggregate by package
+
+Add `--level packages` to group the same import graph by package:
+
+```sh
+npx c4yourself graph --level packages tsconfig.json
+```
+
+A package is the nearest `package.json` at or below the working directory. Its folder is the node id, `.` for the working directory, and its `name` field is the label. A missing `package.json` means no boundary, so the files belong to the working directory package. Files outside the working directory join the `.` package too.
+
+The output is a new document with `formatVersion` 2 and `level` `packages`. Its `nodes` carry the file count, gap counts by reason, internal import counts and whether the package contains an import cycle made of runtime and dynamic imports, its `edges` carry counts for each import kind between packages, and its `externals` carry counts per package and module. The package graph is derived on demand from the file graph and is never stored. Without `--level`, the output stays the file graph with `formatVersion` 1.
+
 ## Check imports
 
 Add a `c4yourself.json` to your project:
