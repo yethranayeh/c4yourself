@@ -20,7 +20,7 @@ Options:
                         nearest package.json at or below the working
                         directory. 'folders' builds one folder tree per
                         package. 'functions' lists the named functions and
-                        methods in each module.
+                        methods in each module and the calls between them.
   -h, --help            Show this help.
 `;
 

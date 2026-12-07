@@ -98,9 +98,9 @@ At the package and folder levels the edges become per-kind counts keyed by the o
 
 The answer is a view of the same document at that level, built by the same code and never stored, so the same tree gives the same bytes.
 
-### List functions and methods
+### List functions and calls
 
-Add `--level functions` to list the named functions and methods each module declares:
+Add `--level functions` to list the named functions and methods each module declares, and the calls between them:
 
 ```sh
 npx c4yourself graph --level functions tsconfig.json
@@ -114,12 +114,35 @@ A function's `id` is `<module id>#<path>`, where the path joins the declaration 
 
 `kind` is `module`, `function`, `method`, `constructor`, `getter` or `setter`. `line` and `endLine` are the 1-based range of the declaration, and a `const` arrow function starts at its arrow. An overloaded function appears once, at its implementation. Anonymous function expressions and arrow functions passed as arguments are not listed yet, so `items.map(() => 0)` adds nothing.
 
+Each condition graph carries `edges`, `externals` and `gaps` beside its nodes. An edge is one record per call site, `{ "from", "to", "line", "specifier" }`. `from` is the nearest enclosing function node, or the module node for a call outside every function, including a class field initializer that is not a function. `to` is the function node the checker resolves the call to, in any module of the document, never a module. `line` is 1-based and `specifier` is the rendered callee, such as `parse`, `this.run`, `Config` for `new Config()` or `tag` for a tagged template. Edges carry no counts.
+
+A workspace package reached through its built declarations, with `paths` pointing at a `dist` or `build` folder, resolves to the declaration file and the call is mapped back to the source module those declarations mirror. When that module is in the document, the edge lands on the source function node. The same output mapping the import graph already uses does this.
+
+An external call is a resolved call that leaves the mapped project: a call into an installed package, the default library, or a file the file graph does not include. It is the same fact the file graph records for an import into an installed package, not a problem. Each record is `{ "from", "line", "specifier" }` with no module name, because a call target does not name its module reliably.
+
+Every specifier fits on one line. A recognised form renders short, and anything else falls back to its text with whitespace collapsed. An identifier is its name, a property access is `object.name`, an element access is `object[key]`, an array literal is `[...]`, an object literal is `{...}`, a parenthesized expression renders the expression it wraps, and a call used as the operand of a property access or another call is `callee(...)` with the arguments elided. For example, `execFileSync("git", args).trim()` gives `execFileSync(...).trim`, `this.run()` gives `this.run`, `[...].join(", ")` gives `[...].join`, `new Config()` gives `Config` and ``tag`x` `` gives `tag`.
+
+Only a call expression, a `new` expression and a tagged template are calls. A call in a default parameter initializer belongs to the function that declares the parameter. An overloaded function resolves to its implementation. A call through `.call`, `.apply` or `.bind` targets the function its receiver resolves to when that receiver resolves to a node. Otherwise the normal rules apply to the whole call, and the specifier renders as `f.call`.
+
+A property read that runs a getter, a decorator, an assignment that runs a setter and a function reference passed as an argument are not calls. A dynamic `import()` loads a module and stays in the file graph, so it is not a call site.
+
+A call that cannot be named is a gap, `{ "from", "line", "specifier", "reason" }`:
+
+- `unresolved`: the checker found no signature or no declaration.
+- `indirect`: the callee is a function-typed value, a parameter, property or variable typed as a function, rather than a function declaration.
+- `declaration-without-source`: the resolved declaration is a function-like declaration with no body in a mapped or declaration file, such as a project `.d.ts`, a `declare function` in a `.ts`, or the implicit constructor of a class that declares none.
+- `anonymous`: the target is an anonymous function expression in a mapped file, which is not a node.
+
+Calls depend on the condition set. A conditional import can make the same specifier resolve to a different file, so each condition graph resolves its calls against its own TypeScript program. The default graph reuses the program the nodes were built from, so the nodes never vary by condition set. A call gap does not change `complete`, which still describes the file graph for that condition graph.
+
+Duplicate records by full content are removed, so a file included by two tsconfigs contributes one edge per site. Two runs are byte-identical.
+
 ```sh
 npx c4yourself query src/main.ts --level functions tsconfig.json
 npx c4yourself query src/main.ts#load --level functions tsconfig.json
 ```
 
-At this level the node is the document's own record and `children` lists the nodes directly below it. `imports`, `importedBy` and `externals` are empty, since the level carries no edges yet.
+At this level the node is the document's own record and `children` lists the nodes directly below it. `calls` lists the calls the node makes as `{ "to", "line", "specifier" }`, `calledBy` lists the records of the calls that target it as `{ "from", "line", "specifier" }`, `externals` lists the external calls it makes as `{ "line", "specifier" }` in document order, and `gaps` lists the calls it cannot name as `{ "line", "specifier", "reason" }`. `imports` and `importedBy` are not part of this level.
 
 ## Check imports
 

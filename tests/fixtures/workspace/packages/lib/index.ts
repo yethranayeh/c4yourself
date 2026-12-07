@@ -1,1 +1,1 @@
-export { value } from "./src/value.js";
+export { double, value } from "./src/value.js";

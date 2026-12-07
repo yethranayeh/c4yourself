@@ -1,1 +1,3 @@
-export const runtimeName = "node";
+export function runtimeLabel(): string {
+  return "node";
+}

@@ -274,9 +274,39 @@ describe("c4yourself graph --level functions", () => {
     const second = document.graphs[1]!;
     expect(document.graphs.map((graph) => graph.conditions)).toEqual([null, ["bun"]]);
     expect(second.nodes).toEqual(first.nodes);
-    const expectedIds = ["src/main.ts", "src/runtime-bun.ts", "src/runtime-node.ts"];
+    const expectedIds = [
+      "src/main.ts",
+      "src/runtime-bun.ts",
+      "src/runtime-bun.ts#runtimeLabel",
+      "src/runtime-node.ts",
+      "src/runtime-node.ts#runtimeLabel",
+    ];
     expect(first.nodes.map((node) => node.id)).toEqual(expectedIds);
     expect(second.nodes.map((node) => node.id)).toEqual(expectedIds);
+  });
+
+  test("resolves calls under each condition set", () => {
+    const document = functionsOf(fixture("conditions"), "--conditions", "bun", "tsconfig.json");
+    expect(document.graphs.map((graph) => graph.conditions)).toEqual([null, ["bun"]]);
+    expect(document.graphs.map((graph) => graph.edges)).toEqual([
+      [
+        {
+          from: "src/main.ts",
+          to: "src/runtime-node.ts#runtimeLabel",
+          line: 3,
+          specifier: "runtimeLabel",
+        },
+      ],
+      [
+        {
+          from: "src/main.ts",
+          to: "src/runtime-bun.ts#runtimeLabel",
+          line: 3,
+          specifier: "runtimeLabel",
+        },
+      ],
+    ]);
+    expect(document.graphs.map((graph) => graph.gaps)).toEqual([[], []]);
   });
 
   test("adds a line suffix only when two declarations share a path", () => {
@@ -359,8 +389,9 @@ describe("c4yourself query --level functions", () => {
       "src/main.ts#registry/stop",
       "src/main.ts#routes/task/run",
     ]);
-    expect(moduleGraph.imports).toEqual([]);
-    expect(moduleGraph.importedBy).toEqual([]);
+    expect(moduleGraph.calls).toEqual([]);
+    expect(moduleGraph.calledBy).toEqual([]);
+    expect(moduleGraph.gaps).toEqual([]);
     expect(moduleGraph.externals).toEqual([]);
     const loadGraph = functionGraph(
       queryOf(fixture("functions"), "src/main.ts#load", "--level", "functions", "tsconfig.json"),

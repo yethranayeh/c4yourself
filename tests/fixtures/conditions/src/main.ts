@@ -1,3 +1,3 @@
-import { runtimeName } from "#runtime";
+import { runtimeLabel } from "#runtime";
 
-export const greeting = `running on ${runtimeName}`;
+export const greeting = `running on ${runtimeLabel()}`;

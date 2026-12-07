@@ -18,6 +18,7 @@ import {
   type GraphGap,
   type ImportGraph,
 } from "./graph/build.ts";
+import type { CallGapReason } from "./graph/calls.ts";
 import {
   aggregateFolderGraph,
   type FolderConditionGraph,
@@ -62,14 +63,19 @@ export type FolderNeighbourGraph = {
   importedBy: Array<NeighbourEdge>;
   externals: Array<{ module: string; kinds: AggregateKinds }>;
 };
+export type FunctionCallSite = { to: string; line: number; specifier: string };
+export type FunctionCallIncoming = { from: string; line: number; specifier: string };
+export type FunctionCallExternalSite = { line: number; specifier: string };
+export type FunctionGapSite = { line: number; specifier: string; reason: CallGapReason };
 export type FunctionNeighbourGraph = {
   conditions: Array<string> | null;
   complete: boolean;
   node: FunctionTreeNode;
   children: Array<FunctionTreeNode>;
-  imports: Array<NeighbourEdge>;
-  importedBy: Array<NeighbourEdge>;
-  externals: Array<{ module: string; kinds: AggregateKinds }>;
+  calls: Array<FunctionCallSite>;
+  calledBy: Array<FunctionCallIncoming>;
+  gaps: Array<FunctionGapSite>;
+  externals: Array<FunctionCallExternalSite>;
 };
 export type NeighbourGraph =
   | FileNeighbourGraph
@@ -290,6 +296,36 @@ function folderNeighbourGraph(graph: FolderConditionGraph, id: string): FolderNe
   };
 }
 
+function functionCallSites(graph: FunctionConditionGraph, id: string): Array<FunctionCallSite> {
+  return graph.edges
+    .filter((edge) => edge.from === id)
+    .map((edge) => ({ to: edge.to, line: edge.line, specifier: edge.specifier }));
+}
+
+function functionCallIncoming(
+  graph: FunctionConditionGraph,
+  id: string,
+): Array<FunctionCallIncoming> {
+  return graph.edges
+    .filter((edge) => edge.to === id)
+    .map((edge) => ({ from: edge.from, line: edge.line, specifier: edge.specifier }));
+}
+
+function functionGapSites(graph: FunctionConditionGraph, id: string): Array<FunctionGapSite> {
+  return graph.gaps
+    .filter((gap) => gap.from === id)
+    .map((gap) => ({ line: gap.line, specifier: gap.specifier, reason: gap.reason }));
+}
+
+function functionExternalSites(
+  graph: FunctionConditionGraph,
+  id: string,
+): Array<FunctionCallExternalSite> {
+  return graph.externals
+    .filter((external) => external.from === id)
+    .map((external) => ({ line: external.line, specifier: external.specifier }));
+}
+
 function functionNeighbourGraph(graph: FunctionConditionGraph, id: string): FunctionNeighbourGraph {
   const node = findById(graph.nodes, id);
   if (node === undefined) {
@@ -302,9 +338,10 @@ function functionNeighbourGraph(graph: FunctionConditionGraph, id: string): Func
     children: graph.nodes
       .filter((candidate) => candidate.parent === id)
       .sort((left, right) => compareRecordStrings(left.id, right.id)),
-    imports: [],
-    importedBy: [],
-    externals: [],
+    calls: functionCallSites(graph, id),
+    calledBy: functionCallIncoming(graph, id),
+    gaps: functionGapSites(graph, id),
+    externals: functionExternalSites(graph, id),
   };
 }
 

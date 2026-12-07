@@ -1,3 +1,3 @@
-import { value } from "@fixture/lib";
+import { double, value } from "@fixture/lib";
 
-export const doubled = value * 2;
+export const doubled = double(value);
