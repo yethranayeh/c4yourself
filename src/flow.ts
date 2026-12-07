@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 
 import { flowFolderGraph, selectBetweenSteps } from "./flow-folders.ts";
 import { packageIndexForGraph, placeInPackage } from "./graph/aggregate.ts";
-import { buildImportGraph, compareRecordStrings } from "./graph/build.ts";
+import { buildImportGraph, compareRecordStrings, type ImportGraph } from "./graph/build.ts";
 import type { CallGapReason } from "./graph/calls.ts";
 import {
   buildFunctionGraph,
@@ -322,16 +322,34 @@ function assertFunctionNode(functions: FunctionImportGraph, id: string): void {
   }
 }
 
-/** Builds the depth-first walk of the calls one function can make under each condition set. */
-export function flowFrom(options: FlowOptions): FlowDocument {
+export type FlowGraphOptions = {
+  tsconfigs: Array<string>;
+  conditionSets: Array<Array<string> | null>;
+  cwd: string;
+};
+
+/** Builds the functions graphs a flow walks, with each entry id checked. */
+export function flowFunctionsFor(
+  options: FlowGraphOptions,
+  entries: Array<string>,
+): { graph: ImportGraph; functions: FunctionImportGraph; ids: Array<string> } {
   const graph = buildImportGraph({
     tsconfigs: options.tsconfigs.map((tsconfig) => resolve(options.cwd, tsconfig)),
     conditionSets: options.conditionSets,
     cwd: options.cwd,
   });
   const functions = buildFunctionGraph(graph, options.cwd);
-  const id = stripDotSlash(options.node);
-  assertFunctionNode(functions, id);
+  const ids = entries.map(stripDotSlash);
+  for (const id of ids) {
+    assertFunctionNode(functions, id);
+  }
+  return { graph, functions, ids };
+}
+
+/** Builds the depth-first walk of the calls one function can make under each condition set. */
+export function flowFrom(options: FlowOptions): FlowDocument {
+  const { graph, functions, ids } = flowFunctionsFor(options, [options.node]);
+  const id = ids[0]!;
   const index = packageIndexForGraph(graph, options.cwd);
   const folderOf = (nodeId: string): string => placeInPackage(index, fileOf(nodeId)).folder;
   if (options.level === "folders") {

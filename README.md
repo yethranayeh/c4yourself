@@ -210,6 +210,20 @@ npx c4yourself flow src/main.ts#load --level functions --between src:src/db tsco
 
 The output is the functions document with a top-level `between` and only that pair's call steps, in walk order. Their count equals the pair's `callSites`.
 
+### Compare two flows
+
+Compare two entries by the functions each one reaches:
+
+```sh
+npx c4yourself flow src/main.ts#load --compare src/main.ts#run tsconfig.json
+```
+
+The output has `kind` `flow-compare` and `level` `functions`, and one graph per condition set as at the other levels. It prints JSON only and compares at the functions level only. Each side carries its `entry`, its `functions` count, its `complete` and its `gaps`, copied from that side's walk. `functions` counts the entry function.
+
+`shared` counts the functions both sides reach. `onlyA` and `onlyB` list the functions only the first or only the second entry reaches, each as `{ "id", "first" }`. Only A means only A reaches the function through resolved calls, so a call the walk reports as a gap reaches nothing.
+
+`first` is the call that first reached the function, as `{ "caller", "file", "line" }`, and it is null for the entry function itself. A later repeated step does not change it. The lists follow the order of first appearance in that flow's walk, not an alphabetical order. The same entry on both sides gives empty differences.
+
 ## Check imports
 
 Add a `c4yourself.json` to your project:

@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 
+import { compareFlows } from "./flow-compare.ts";
 import { flowFrom, FlowInputError } from "./flow.ts";
 import { GraphInputError } from "./graph/build.ts";
 import type { CommandIo } from "./graph-command.ts";
@@ -22,10 +23,19 @@ attached to their folder, and external calls are counted per folder.
 Read one pair's sites with 'c4yourself flow <node> --level functions
 --between <fromFolder>:<toFolder> <tsconfig>...'.
 
+Add --compare <node> to hold two entries against each other at the functions
+level. Each side reports its entry, functions count, complete and gaps, and
+shared counts the functions both sides reach. onlyA and onlyB hold the
+functions only that side reaches, each with the call that first reached it,
+ordered by first appearance in that side's walk. Only A means only A reaches
+it through resolved calls, so a gap reaches nothing.
+
 Options:
   --level <level>        The view: 'functions' (default) or 'folders'.
   --between <from>:<to>  Print only the call sites between two folders, the
                          same sites a pair counted.
+  --compare <node>       Compare with a second entry and print the functions
+                         only each side reaches.
   --conditions <names>  A comma-separated condition set, such as bun or
                          browser,worker. Repeat for more sets.
   -h, --help             Show this help.
@@ -54,7 +64,13 @@ function parseBetween(value: string): { from: string; to: string } | undefined {
 type FlowLevel = "functions" | "folders";
 
 type ParsedFlow = {
-  values: { conditions?: Array<string>; level?: string; between?: string; help?: boolean };
+  values: {
+    conditions?: Array<string>;
+    level?: string;
+    between?: string;
+    compare?: string;
+    help?: boolean;
+  };
   positionals: Array<string>;
 };
 
@@ -64,6 +80,7 @@ type FlowArguments = {
   conditionSets: Array<Array<string> | null>;
   level: FlowLevel;
   between: { from: string; to: string } | null;
+  compare: string | null;
 };
 
 type Validation = { arguments: FlowArguments } | { error: string };
@@ -76,6 +93,33 @@ function parseLevel(value: string | undefined): FlowLevel | undefined {
     return value;
   }
   return undefined;
+}
+
+function validateCompare(
+  compare: string | null,
+  level: FlowLevel,
+  between: { from: string; to: string } | null,
+): string | undefined {
+  if (compare === null) {
+    return undefined;
+  }
+  if (level === "folders") {
+    return "--compare needs --level functions";
+  }
+  if (between !== null) {
+    return "--compare cannot be combined with --between";
+  }
+  return undefined;
+}
+
+function conditionSetsFor(
+  parsed: ParsedFlow,
+): { conditionSets: Array<Array<string> | null> } | { error: string } {
+  const explicitSets = (parsed.values.conditions ?? []).map(parseConditionSet);
+  if (explicitSets.some((set) => set.length === 0)) {
+    return { error: "--conditions needs at least one condition name" };
+  }
+  return { conditionSets: [null, ...explicitSets] };
 }
 
 function validateArguments(parsed: ParsedFlow): Validation {
@@ -106,13 +150,26 @@ function validateArguments(parsed: ParsedFlow): Validation {
     between = parsedBetween;
   }
 
-  const explicitSets = (parsed.values.conditions ?? []).map(parseConditionSet);
-  if (explicitSets.some((set) => set.length === 0)) {
-    return { error: "--conditions needs at least one condition name" };
+  const compare = parsed.values.compare ?? null;
+  const compareError = validateCompare(compare, level, between);
+  if (compareError !== undefined) {
+    return { error: compareError };
+  }
+
+  const conditions = conditionSetsFor(parsed);
+  if ("error" in conditions) {
+    return { error: conditions.error };
   }
 
   return {
-    arguments: { node, tsconfigs, conditionSets: [null, ...explicitSets], level, between },
+    arguments: {
+      node,
+      tsconfigs,
+      conditionSets: conditions.conditionSets,
+      level,
+      between,
+      compare,
+    },
   };
 }
 
@@ -125,6 +182,7 @@ export function runFlow(args: Array<string>, io: CommandIo): number {
         conditions: { type: "string", multiple: true },
         level: { type: "string" },
         between: { type: "string" },
+        compare: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
       allowPositionals: true,
@@ -144,10 +202,17 @@ export function runFlow(args: Array<string>, io: CommandIo): number {
   }
 
   try {
-    const result = flowFrom({
-      ...validation.arguments,
-      cwd: process.cwd(),
-    });
+    const { compare, ...flowArguments } = validation.arguments;
+    const result =
+      compare === null
+        ? flowFrom({ ...flowArguments, cwd: process.cwd() })
+        : compareFlows({
+            a: flowArguments.node,
+            b: compare,
+            tsconfigs: flowArguments.tsconfigs,
+            conditionSets: flowArguments.conditionSets,
+            cwd: process.cwd(),
+          });
     io.stdout(`${JSON.stringify(result, null, 2)}\n`);
     return 0;
   } catch (error) {
