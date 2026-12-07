@@ -6,11 +6,11 @@ import type { CommandIo } from "./graph-command.ts";
 
 export const flowHelpText = `Usage: c4yourself flow [options] <node> <tsconfig>...
 
-Prints the depth-first call sequence from one function as JSON, without
-running project code. The node is a function id from the functions level,
-with one leading './' ignored. Emits one graph per condition set. Steps are
-calls, external calls and gaps in walk order. A function reached twice is
-marked repeated and not expanded.
+Prints the calls one function can make, walked depth first, as JSON,
+without running project code. The node is a function id from the functions
+level, with one leading './' ignored. Emits one graph per condition set.
+Steps are calls, external calls and gaps in walk order. A function reached
+twice is marked repeated and not expanded.
 
 Options:
   --conditions <names>  A comma-separated condition set, such as bun or

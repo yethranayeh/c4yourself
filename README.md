@@ -146,7 +146,7 @@ At this level the node is the document's own record and `children` lists the nod
 
 ### Follow the calls from one function
 
-Choose a function and read the sequence of calls that running it sets off:
+Choose a function and read the calls it can make, in source order:
 
 ```sh
 npx c4yourself flow src/main.ts#load tsconfig.json
@@ -155,6 +155,8 @@ npx c4yourself flow src/main.ts#load tsconfig.json
 The entry is a function id from the functions level, with one leading `./` ignored. The output has `formatVersion` 2 and `kind` `flow`. The id picks the scenario and the sequence is read from the code rather than drawn by hand.
 
 The walk is depth first over the call graph, and within a function it follows the document's order of `line`, then `to`, then `specifier`. Every step carries `kind`, `depth`, `from`, `line` and `specifier`. `depth` is 1 for a call the entry makes and one more for each level below. A call step carries `to`, a gap step carries `reason`, and an external step carries neither. Calls, external calls and gaps all appear, so the sequence shows where the flow leaves the code.
+
+A flow follows the call graph, not a run. Branches, loops and callbacks mean a real run can take a different path, so the steps are the calls the code can make and the order they appear in it. A gap step marks where the walk cannot follow the code, such as a call through a function-typed value.
 
 The entry counts as reached before the walk begins. The first arrival at a function expands its calls, and any later step to a function already reached is marked `"repeated": true` and does not recurse. That one rule ends cycles and shows a diamond's shared callee once expanded and once repeated.
 

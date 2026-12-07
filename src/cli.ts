@@ -18,7 +18,7 @@ Commands:
   graph       Print a TypeScript project's import graph as JSON.
   check       Check a project's import graph for cycles and gaps.
   query       Print one node's neighbours from the import graph as JSON.
-  flow        Print the call sequence from one function as JSON.
+  flow        Print the calls one function can make as JSON.
 
 Options:
   -h, --help  Show this help.

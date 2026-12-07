@@ -272,7 +272,7 @@ function assertFunctionNode(functions: FunctionImportGraph, id: string): void {
   }
 }
 
-/** Builds the depth-first call sequence from one function under each condition set. */
+/** Builds the depth-first walk of the calls one function can make under each condition set. */
 export function flowFrom(options: FlowOptions): FlowDocument {
   const graph = buildImportGraph({
     tsconfigs: options.tsconfigs.map((tsconfig) => resolve(options.cwd, tsconfig)),
