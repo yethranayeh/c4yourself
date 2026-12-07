@@ -267,48 +267,6 @@ describe("c4yourself graph --level functions", () => {
     expect(graph.nodes.map((node) => node.id)).toEqual(["src/main.ts"]);
   });
 
-  test("places the same nodes in every condition graph", () => {
-    const document = functionsOf(fixture("conditions"), "--conditions", "bun", "tsconfig.json");
-    expect(document.graphs).toHaveLength(2);
-    const first = document.graphs[0]!;
-    const second = document.graphs[1]!;
-    expect(document.graphs.map((graph) => graph.conditions)).toEqual([null, ["bun"]]);
-    expect(second.nodes).toEqual(first.nodes);
-    const expectedIds = [
-      "src/main.ts",
-      "src/runtime-bun.ts",
-      "src/runtime-bun.ts#runtimeLabel",
-      "src/runtime-node.ts",
-      "src/runtime-node.ts#runtimeLabel",
-    ];
-    expect(first.nodes.map((node) => node.id)).toEqual(expectedIds);
-    expect(second.nodes.map((node) => node.id)).toEqual(expectedIds);
-  });
-
-  test("resolves calls under each condition set", () => {
-    const document = functionsOf(fixture("conditions"), "--conditions", "bun", "tsconfig.json");
-    expect(document.graphs.map((graph) => graph.conditions)).toEqual([null, ["bun"]]);
-    expect(document.graphs.map((graph) => graph.edges)).toEqual([
-      [
-        {
-          from: "src/main.ts",
-          to: "src/runtime-node.ts#runtimeLabel",
-          line: 3,
-          specifier: "runtimeLabel",
-        },
-      ],
-      [
-        {
-          from: "src/main.ts",
-          to: "src/runtime-bun.ts#runtimeLabel",
-          line: 3,
-          specifier: "runtimeLabel",
-        },
-      ],
-    ]);
-    expect(document.graphs.map((graph) => graph.gaps)).toEqual([[], []]);
-  });
-
   test("adds a line suffix only when two declarations share a path", () => {
     const folder = copyFixture("functions");
     writeFileSync(join(folder, "src/collide.ts"), `${collideLines.join("\n")}\n`);

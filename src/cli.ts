@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { runCheck } from "./check-command.ts";
+import { runFlow } from "./flow-command.ts";
 import { runGraph } from "./graph-command.ts";
 import { runQuery } from "./query-command.ts";
 
@@ -11,11 +12,13 @@ Usage: c4yourself [options]
        c4yourself graph [options] <tsconfig>...
        c4yourself check [options]
        c4yourself query [options] <node> <tsconfig>...
+       c4yourself flow [options] <node> <tsconfig>...
 
 Commands:
   graph       Print a TypeScript project's import graph as JSON.
   check       Check a project's import graph for cycles and gaps.
   query       Print one node's neighbours from the import graph as JSON.
+  flow        Print the call sequence from one function as JSON.
 
 Options:
   -h, --help  Show this help.
@@ -49,6 +52,10 @@ function run(args: Array<string>): number {
 
   if (args[0] === "query") {
     return runQuery(args.slice(1), io);
+  }
+
+  if (args[0] === "flow") {
+    return runFlow(args.slice(1), io);
   }
   let parsed;
   try {

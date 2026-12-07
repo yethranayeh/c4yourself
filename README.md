@@ -144,6 +144,22 @@ npx c4yourself query src/main.ts#load --level functions tsconfig.json
 
 At this level the node is the document's own record and `children` lists the nodes directly below it. `calls` lists the calls the node makes as `{ "to", "line", "specifier" }`, `calledBy` lists the records of the calls that target it as `{ "from", "line", "specifier" }`, `externals` lists the external calls it makes as `{ "line", "specifier" }` in document order, and `gaps` lists the calls it cannot name as `{ "line", "specifier", "reason" }`. `imports` and `importedBy` are not part of this level.
 
+### Follow the calls from one function
+
+Choose a function and read the sequence of calls that running it sets off:
+
+```sh
+npx c4yourself flow src/main.ts#load tsconfig.json
+```
+
+The entry is a function id from the functions level, with one leading `./` ignored. The output has `formatVersion` 2 and `kind` `flow`. The id picks the scenario and the sequence is read from the code rather than drawn by hand.
+
+The walk is depth first over the call graph, and within a function it follows the document's order of `line`, then `to`, then `specifier`. Every step carries `kind`, `depth`, `from`, `line` and `specifier`. `depth` is 1 for a call the entry makes and one more for each level below. A call step carries `to`, a gap step carries `reason`, and an external step carries neither. Calls, external calls and gaps all appear, so the sequence shows where the flow leaves the code.
+
+The entry counts as reached before the walk begins. The first arrival at a function expands its calls, and any later step to a function already reached is marked `"repeated": true` and does not recurse. That one rule ends cycles and shows a diamond's shared callee once expanded and once repeated.
+
+A `--conditions` flag adds a graph per condition set, as at the other levels, so a conditional import can change where the flow goes. Two runs print the same bytes.
+
 ## Check imports
 
 Add a `c4yourself.json` to your project:
