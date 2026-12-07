@@ -23,9 +23,14 @@ import {
   type FolderConditionGraph,
   type FolderNode,
 } from "./graph/folders.ts";
+import {
+  buildFunctionGraph,
+  type FunctionConditionGraph,
+  type FunctionTreeNode,
+} from "./graph/functions.ts";
 import type { EdgeKind } from "./graph/import-sites.ts";
 
-export type QueryLevel = "files" | "packages" | "folders";
+export type QueryLevel = "files" | "packages" | "folders" | "functions";
 export type SiteEdge = { to: string; specifier: string; line: number; kind: EdgeKind };
 export type SiteIncomingEdge = { from: string; specifier: string; line: number; kind: EdgeKind };
 export type SiteExternal = { module: string; specifier: string; line: number; kind: EdgeKind };
@@ -57,7 +62,20 @@ export type FolderNeighbourGraph = {
   importedBy: Array<NeighbourEdge>;
   externals: Array<{ module: string; kinds: AggregateKinds }>;
 };
-export type NeighbourGraph = FileNeighbourGraph | PackageNeighbourGraph | FolderNeighbourGraph;
+export type FunctionNeighbourGraph = {
+  conditions: Array<string> | null;
+  complete: boolean;
+  node: FunctionTreeNode;
+  children: Array<FunctionTreeNode>;
+  imports: Array<NeighbourEdge>;
+  importedBy: Array<NeighbourEdge>;
+  externals: Array<{ module: string; kinds: AggregateKinds }>;
+};
+export type NeighbourGraph =
+  | FileNeighbourGraph
+  | PackageNeighbourGraph
+  | FolderNeighbourGraph
+  | FunctionNeighbourGraph;
 export type NeighbourQuery = {
   formatVersion: 2;
   kind: "neighbours";
@@ -272,6 +290,24 @@ function folderNeighbourGraph(graph: FolderConditionGraph, id: string): FolderNe
   };
 }
 
+function functionNeighbourGraph(graph: FunctionConditionGraph, id: string): FunctionNeighbourGraph {
+  const node = findById(graph.nodes, id);
+  if (node === undefined) {
+    throw unknownNode(id, "functions");
+  }
+  return {
+    conditions: graph.conditions,
+    complete: graph.complete,
+    node,
+    children: graph.nodes
+      .filter((candidate) => candidate.parent === id)
+      .sort((left, right) => compareRecordStrings(left.id, right.id)),
+    imports: [],
+    importedBy: [],
+    externals: [],
+  };
+}
+
 function neighbourGraphs(
   graph: ImportGraph,
   options: NeighbourDocumentOptions,
@@ -282,6 +318,11 @@ function neighbourGraphs(
   if (options.level === "packages") {
     return aggregateImportGraph(graph, options.cwd).graphs.map((conditionGraph) =>
       packageNeighbourGraph(conditionGraph, options.id),
+    );
+  }
+  if (options.level === "functions") {
+    return buildFunctionGraph(graph, options.cwd).graphs.map((conditionGraph) =>
+      functionNeighbourGraph(conditionGraph, options.id),
     );
   }
   return aggregateFolderGraph(graph, options.cwd).graphs.map((conditionGraph) =>

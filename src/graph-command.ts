@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 import { aggregateImportGraph, type AggregatedImportGraph } from "./graph/aggregate.ts";
 import { buildImportGraph, GraphInputError, type ImportGraph } from "./graph/build.ts";
 import { aggregateFolderGraph, type FolderImportGraph } from "./graph/folders.ts";
+import { buildFunctionGraph, type FunctionImportGraph } from "./graph/functions.ts";
 
 export const graphHelpText = `Usage: c4yourself graph [options] <tsconfig>...
 
@@ -18,7 +19,8 @@ Options:
   --level <level>       Aggregate the output. 'packages' groups files by the
                         nearest package.json at or below the working
                         directory. 'folders' builds one folder tree per
-                        package.
+                        package. 'functions' lists the named functions and
+                        methods in each module.
   -h, --help            Show this help.
 `;
 
@@ -48,11 +50,14 @@ function printGraph(options: GraphOutputOptions, io: CommandIo): number {
       conditionSets: options.conditionSets,
       cwd: process.cwd(),
     });
-    let output: ImportGraph | AggregatedImportGraph | FolderImportGraph = graph;
+    let output: ImportGraph | AggregatedImportGraph | FolderImportGraph | FunctionImportGraph =
+      graph;
     if (options.level === "folders") {
       output = aggregateFolderGraph(graph, process.cwd());
     } else if (options.level === "packages") {
       output = aggregateImportGraph(graph, process.cwd());
+    } else if (options.level === "functions") {
+      output = buildFunctionGraph(graph, process.cwd());
     }
     io.stdout(`${JSON.stringify(output, null, 2)}\n`);
     return 0;
@@ -87,7 +92,7 @@ export function runGraph(args: Array<string>, io: CommandIo): number {
   }
 
   const level = parsed.values.level;
-  if (level !== undefined && level !== "packages" && level !== "folders") {
+  if (level !== undefined && level !== "packages" && level !== "folders" && level !== "functions") {
     return io.usageError(`unknown level '${level}'`);
   }
 

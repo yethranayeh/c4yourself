@@ -3,6 +3,7 @@ export {
   QueryInputError,
   type FileNeighbourGraph,
   type FolderNeighbourGraph,
+  type FunctionNeighbourGraph,
   type NeighbourEdge,
   type NeighbourGraph,
   type NeighbourQuery,

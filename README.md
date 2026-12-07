@@ -98,6 +98,29 @@ At the package and folder levels the edges become per-kind counts keyed by the o
 
 The answer is a view of the same document at that level, built by the same code and never stored, so the same tree gives the same bytes.
 
+### List functions and methods
+
+Add `--level functions` to list the named functions and methods each module declares:
+
+```sh
+npx c4yourself graph --level functions tsconfig.json
+```
+
+The output has `formatVersion` 2 and `level` `functions`. It is a forest rooted at modules, with one graph per condition set as at the other levels, and the nodes do not vary by condition set.
+
+Every module id the file graph prints is a root, including a module the graph records without scanning its source, such as a declaration file reached by an import. A module the file graph omits never appears. A module with no functions is a root with no children. A root carries `kind` `module`, a null `parent`, the module id as `id` and its last path segment as `name`.
+
+A function's `id` is `<module id>#<path>`, where the path joins the declaration names with `/`, as in `src/main.ts#Config/run` and `src/main.ts#load/parse`. Classes and object literals are path segments but not nodes of their own. A getter and a setter get the segments `get value` and `set value`, and their `name` is the property name alone. When two declarations would share a path, both get an `@<line>` suffix, in the id only and never in the name. Nodes are sorted by id.
+
+`kind` is `module`, `function`, `method`, `constructor`, `getter` or `setter`. `line` and `endLine` are the 1-based range of the declaration, and a `const` arrow function starts at its arrow. An overloaded function appears once, at its implementation. Anonymous function expressions and arrow functions passed as arguments are not listed yet, so `items.map(() => 0)` adds nothing.
+
+```sh
+npx c4yourself query src/main.ts --level functions tsconfig.json
+npx c4yourself query src/main.ts#load --level functions tsconfig.json
+```
+
+At this level the node is the document's own record and `children` lists the nodes directly below it. `imports`, `importedBy` and `externals` are empty, since the level carries no edges yet.
+
 ## Check imports
 
 Add a `c4yourself.json` to your project:

@@ -68,7 +68,7 @@ export class GraphInputError extends Error {
   }
 }
 
-type LoadedConfig = { path: string; parsed: ts.ParsedCommandLine };
+export type LoadedConfig = { path: string; parsed: ts.ParsedCommandLine };
 
 const diagnosticHost: ts.FormatDiagnosticsHost = {
   getCanonicalFileName: (fileName) => fileName,
@@ -85,7 +85,7 @@ function failOnDiagnostics(diagnostics: ReadonlyArray<ts.Diagnostic>) {
   }
 }
 
-function loadConfig(path: string): LoadedConfig {
+export function loadConfig(path: string): LoadedConfig {
   const absolutePath = resolve(path);
   if (!ts.sys.fileExists(absolutePath)) {
     throw new GraphInputError(`tsconfig not found: ${path}`, "not_found");
@@ -102,7 +102,7 @@ function loadConfig(path: string): LoadedConfig {
   return { path: absolutePath, parsed };
 }
 
-function createProgram(config: LoadedConfig, conditions: Array<string> | null): ts.Program {
+export function createProgram(config: LoadedConfig, conditions: Array<string> | null): ts.Program {
   const options =
     conditions === null
       ? config.parsed.options
@@ -143,7 +143,7 @@ function addRecord<T>(records: Map<string, T>, record: T) {
   records.set(JSON.stringify(record), record);
 }
 
-function scannedFiles(program: ts.Program): Array<ts.SourceFile> {
+export function scannedFiles(program: ts.Program): Array<ts.SourceFile> {
   return program
     .getSourceFiles()
     .filter(
@@ -152,6 +152,11 @@ function scannedFiles(program: ts.Program): Array<ts.SourceFile> {
         !program.isSourceFileDefaultLibrary(file) &&
         !isInNodeModules(file.fileName),
     );
+}
+
+/** Maps an absolute file name to a path relative to `cwd`, with forward slashes. */
+export function createOutputPathMapper(cwd: string): (file: string) => string {
+  return (file) => relative(cwd, file).split(sep).join("/");
 }
 
 type ScanContext = ResolveContext & {
@@ -261,7 +266,7 @@ export function compareRecordStrings(left: string, right: string): number {
 
 /** Builds the module-level import graph of the given tsconfigs, once per condition set, without running any code. */
 export function buildImportGraph(options: BuildGraphOptions): ImportGraph {
-  const toOutputPath = (file: string) => relative(options.cwd, file).split(sep).join("/");
+  const toOutputPath = createOutputPathMapper(options.cwd);
   const configs = options.tsconfigs.map(loadConfig);
   const mappings = configs.flatMap(
     (config) => outputMappingOf(config.path, config.parsed.options) ?? [],

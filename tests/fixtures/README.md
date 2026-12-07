@@ -38,3 +38,4 @@ Shared config (`tsconfig.base.json` and `package.json`) lives in this folder. A 
 | `aggregate-cycles`                 | Package aggregation with internal runtime, erased, dynamic and mixed cycles, a cycle that leaves the package, and two packages sharing a name.  |
 | `folder-tree`                      | Package-rooted folder forest with pass-through ancestors and an edge split at a non-root folder.                                                |
 | `nested-package`                   | Nested packages as separate roots with no cross-package folder edge.                                                                            |
+| `functions`                        | Module-rooted function forest with nested declarations, an overload, accessors and anonymous callbacks.                                         |

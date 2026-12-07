@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 
 import { GraphInputError } from "./graph/build.ts";
 import type { CommandIo } from "./graph-command.ts";
-import { queryNeighbours, QueryInputError } from "./query.ts";
+import { queryNeighbours, QueryInputError, type QueryLevel } from "./query.ts";
 
 export const queryHelpText = `Usage: c4yourself query [options] <node> <tsconfig>...
 
@@ -17,8 +17,8 @@ imports and exports under those conditions instead.
 Options:
   --conditions <names>  A comma-separated condition set, such as bun or
                         browser,worker. Repeat for more sets.
-  --level <level>       Select the graph level: 'files' (default), 'packages'
-                        or 'folders'.
+  --level <level>       Select the graph level: 'files' (default), 'packages',
+                        'folders' or 'functions'.
   -h, --help            Show this help.
 `;
 
@@ -29,8 +29,8 @@ function parseConditionSet(value: string): Array<string> {
     .filter((name) => name !== "");
 }
 
-function isQueryLevel(value: string): value is "files" | "packages" | "folders" {
-  return value === "files" || value === "packages" || value === "folders";
+function isQueryLevel(value: string): value is QueryLevel {
+  return value === "files" || value === "packages" || value === "folders" || value === "functions";
 }
 
 type ParsedQuery = {
@@ -41,7 +41,7 @@ type ParsedQuery = {
 type QueryArguments = {
   node: string;
   tsconfigs: Array<string>;
-  level: "files" | "packages" | "folders";
+  level: QueryLevel;
   conditionSets: Array<Array<string> | null>;
 };
 
