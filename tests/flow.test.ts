@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type FlowDocument, type FlowGraph, type FlowStep } from "../src/flow.ts";
+import {
+  type FlowDocument,
+  type FlowFunctionsDocument,
+  type FlowGraph,
+  type FlowStep,
+} from "../src/flow.ts";
 
 const cliPath = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 const fixturesPath = fileURLToPath(new URL("./fixtures", import.meta.url));
@@ -26,9 +31,15 @@ function flowOf(cwd: string, ...args: Array<string>): FlowDocument {
   return JSON.parse(result.stdout);
 }
 
+function functionsDocument(document: FlowDocument): FlowFunctionsDocument {
+  expect(document.level).toBe("functions");
+  return document as FlowFunctionsDocument;
+}
+
 function firstGraph(document: FlowDocument): FlowGraph {
-  expect(document.graphs).toHaveLength(1);
-  return document.graphs[0]!;
+  const graphs = functionsDocument(document).graphs;
+  expect(graphs).toHaveLength(1);
+  return graphs[0]!;
 }
 
 const nestedTopSteps: Array<FlowStep> = [
@@ -70,6 +81,7 @@ describe("c4yourself flow", () => {
     const document = flowOf(fixture("flow"), "src/nested.ts#top", "tsconfig.json");
     expect(document.formatVersion).toBe(2);
     expect(document.kind).toBe("flow");
+    expect(document.level).toBe("functions");
     expect(document.tsconfigs).toEqual(["tsconfig.json"]);
     const graph = firstGraph(document);
     expect(graph.conditions).toBeNull();
@@ -267,8 +279,9 @@ describe("c4yourself flow", () => {
       "bun",
       "tsconfig.json",
     );
-    expect(document.graphs.map((graph) => graph.conditions)).toEqual([null, ["bun"]]);
-    expect(document.graphs.map((graph) => graph.steps)).toEqual([
+    const functions = functionsDocument(document);
+    expect(functions.graphs.map((graph) => graph.conditions)).toEqual([null, ["bun"]]);
+    expect(functions.graphs.map((graph) => graph.steps)).toEqual([
       [
         {
           kind: "call",
@@ -290,5 +303,13 @@ describe("c4yourself flow", () => {
         },
       ],
     ]);
+  });
+
+  test("rejects an unknown level", () => {
+    const cwd = fixture("flow-folders");
+    const result = runFlow(cwd, "src/a/entry.ts#run", "--level", "packages", "tsconfig.json");
+    expect(result).toMatchObject({ exitCode: 1, stdout: "" });
+    expect(result.stderr).toContain("functions");
+    expect(result.stderr).toContain("folders");
   });
 });

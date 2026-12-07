@@ -152,7 +152,7 @@ Choose a function and read the calls it can make, in source order:
 npx c4yourself flow src/main.ts#load tsconfig.json
 ```
 
-The entry is a function id from the functions level, with one leading `./` ignored. The output has `formatVersion` 2 and `kind` `flow`. The id picks the scenario and the sequence is read from the code rather than drawn by hand.
+The entry is a function id from the functions level, with one leading `./` ignored. The output has `formatVersion` 2 and `kind` `flow`. The id picks the scenario and the sequence is read from the code rather than drawn by hand. Add `--level folders` to fold the same walk to the folders it crosses, described below.
 
 The walk is depth first over the call graph, and within a function it follows the document's order of `line`, then `to`, then `specifier`. Every step carries `kind`, `depth`, `from`, `line` and `specifier`. `depth` is 1 for a call the entry makes and one more for each level below. A call step carries `to`, a gap step carries `reason`, and an external step carries neither. Calls, external calls and gaps all appear, so the sequence shows where the flow leaves the code.
 
@@ -161,6 +161,54 @@ A flow follows the call graph, not a run. Branches, loops and callbacks mean a r
 The entry counts as reached before the walk begins. The first arrival at a function expands its calls, and any later step to a function already reached is marked `"repeated": true` and does not recurse. That one rule ends cycles and shows a diamond's shared callee once expanded and once repeated.
 
 A `--conditions` flag adds a graph per condition set, as at the other levels, so a conditional import can change where the flow goes. Two runs print the same bytes.
+
+### Read a flow's folder interactions
+
+Add `--level folders` to fold the walk to the folders it crosses:
+
+```sh
+npx c4yourself flow src/main.ts#load --level folders tsconfig.json
+```
+
+This view is an overview of which folders a flow touches. Two flows that differ in behaviour often cross the same folders. A pair names the two folders that directly contain the calling and the called function, not their subtrees. A call from `src/db.ts` to `src/db/sqlite.ts` gives `src -> src/db`, and a call from `src/db/sqlite.ts` to `src/db/sqlite/driver.ts` gives `src/db -> src/db/sqlite`.
+
+`callSites` counts distinct call sites in the code, not how often they run. A helper reached twice is expanded once, and each call counts where it leaves its folder. Pairs are numbered by first appearance in the walk, which is not a runtime sequence.
+
+```json
+{
+  "level": "folders",
+  "graphs": [
+    {
+      "entry": "src/main.ts#load",
+      "internalCallSites": 8,
+      "pairs": [
+        {
+          "index": 1,
+          "from": "src",
+          "to": "src/db",
+          "callSites": 3,
+          "first": {
+            "from": "src/main.ts#load",
+            "to": "src/db/query.ts#run",
+            "file": "src/main.ts",
+            "line": 12
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+A call with both ends in one folder is left out, and `internalCallSites` reports how many. Gaps stay attached to their folder in `gaps`, and `externals` counts external calls per folder. The view is built from the complete walk, so no step is dropped before folding.
+
+Read the sites behind one pair with the functions view:
+
+```sh
+npx c4yourself flow src/main.ts#load --level functions --between src:src/db tsconfig.json
+```
+
+The output is the functions document with a top-level `between` and only that pair's call steps, in walk order. Their count equals the pair's `callSites`.
 
 ## Check imports
 

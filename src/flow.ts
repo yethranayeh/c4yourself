@@ -1,5 +1,7 @@
 import { resolve } from "node:path";
 
+import { flowFolderGraph, selectBetweenSteps } from "./flow-folders.ts";
+import { packageIndexForGraph, placeInPackage } from "./graph/aggregate.ts";
 import { buildImportGraph, compareRecordStrings } from "./graph/build.ts";
 import type { CallGapReason } from "./graph/calls.ts";
 import {
@@ -39,16 +41,59 @@ export type FlowGraph = {
   entry: string;
   steps: Array<FlowStep>;
 };
-export type FlowDocument = {
+export type FlowFolderFirst = {
+  from: string;
+  to: string;
+  file: string;
+  line: number;
+};
+export type FlowFolderPair = {
+  index: number;
+  from: string;
+  to: string;
+  callSites: number;
+  first: FlowFolderFirst;
+};
+export type FlowFolderExternal = { folder: string; callSites: number };
+export type FlowFolderGap = {
+  folder: string;
+  from: string;
+  file: string;
+  line: number;
+  specifier: string;
+  reason: CallGapReason;
+};
+export type FlowFolderGraph = {
+  conditions: Array<string> | null;
+  complete: boolean;
+  entry: string;
+  pairs: Array<FlowFolderPair>;
+  internalCallSites: number;
+  externals: Array<FlowFolderExternal>;
+  gaps: Array<FlowFolderGap>;
+};
+export type FlowFunctionsDocument = {
   formatVersion: 2;
   kind: "flow";
+  level: "functions";
   tsconfigs: Array<string>;
+  between?: { from: string; to: string };
   graphs: Array<FlowGraph>;
 };
+export type FlowFoldersDocument = {
+  formatVersion: 2;
+  kind: "flow";
+  level: "folders";
+  tsconfigs: Array<string>;
+  graphs: Array<FlowFolderGraph>;
+};
+export type FlowDocument = FlowFunctionsDocument | FlowFoldersDocument;
 export type FlowOptions = {
   tsconfigs: Array<string>;
   conditionSets: Array<Array<string> | null>;
   node: string;
+  level: "functions" | "folders";
+  between: { from: string; to: string } | null;
   cwd: string;
 };
 
@@ -89,6 +134,11 @@ type WalkState = {
 
 function stripDotSlash(node: string): string {
   return node.startsWith("./") ? node.slice(2) : node;
+}
+
+function fileOf(id: string): string {
+  const hash = id.indexOf("#");
+  return hash === -1 ? id : id.slice(0, hash);
 }
 
 function compareNumbers(left: number, right: number): number {
@@ -282,15 +332,46 @@ export function flowFrom(options: FlowOptions): FlowDocument {
   const functions = buildFunctionGraph(graph, options.cwd);
   const id = stripDotSlash(options.node);
   assertFunctionNode(functions, id);
-  return {
+  const index = packageIndexForGraph(graph, options.cwd);
+  const folderOf = (nodeId: string): string => placeInPackage(index, fileOf(nodeId)).folder;
+  if (options.level === "folders") {
+    return {
+      formatVersion: 2,
+      kind: "flow",
+      level: "folders",
+      tsconfigs: graph.tsconfigs,
+      graphs: functions.graphs.map((conditionGraph) =>
+        flowFolderGraph({
+          conditions: conditionGraph.conditions,
+          complete: conditionGraph.complete,
+          entry: id,
+          steps: walkFlow(conditionGraph, id),
+          folderOf,
+        }),
+      ),
+    };
+  }
+  const stepsFor = (conditionGraph: FunctionConditionGraph): Array<FlowStep> => {
+    const steps = walkFlow(conditionGraph, id);
+    if (options.between === null) {
+      return steps;
+    }
+    return selectBetweenSteps(steps, folderOf, options.between);
+  };
+  const document: FlowFunctionsDocument = {
     formatVersion: 2,
     kind: "flow",
+    level: "functions",
     tsconfigs: graph.tsconfigs,
     graphs: functions.graphs.map((conditionGraph) => ({
       conditions: conditionGraph.conditions,
       complete: conditionGraph.complete,
       entry: id,
-      steps: walkFlow(conditionGraph, id),
+      steps: stepsFor(conditionGraph),
     })),
   };
+  if (options.between === null) {
+    return document;
+  }
+  return { ...document, between: options.between };
 }
