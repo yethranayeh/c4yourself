@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { runCallers } from "./callers-command.ts";
 import { runCheck } from "./check-command.ts";
 import { runFlow } from "./flow-command.ts";
 import { runGraph } from "./graph-command.ts";
@@ -13,12 +14,14 @@ Usage: c4yourself [options]
        c4yourself check [options]
        c4yourself query [options] <node> <tsconfig>...
        c4yourself flow [options] <node> <tsconfig>...
+       c4yourself callers [options] <node> <tsconfig>...
 
 Commands:
   graph       Print a TypeScript project's import graph as JSON.
   check       Check a project's import graph for cycles and gaps.
   query       Print one node's neighbours from the import graph as JSON.
   flow        Print the calls one function can make as JSON.
+  callers     Print the entries that reach a function as JSON.
 
 Options:
   -h, --help  Show this help.
@@ -56,6 +59,10 @@ function run(args: Array<string>): number {
 
   if (args[0] === "flow") {
     return runFlow(args.slice(1), io);
+  }
+
+  if (args[0] === "callers") {
+    return runCallers(args.slice(1), io);
   }
   let parsed;
   try {

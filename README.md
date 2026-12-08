@@ -226,6 +226,72 @@ The output has `kind` `flow-compare` and `level` `functions`, and one graph per 
 
 `first` is the call that first reached the function, as `{ "caller", "file", "line" }`, and it is null for the entry function itself. A later repeated step does not change it. The lists follow the order of first appearance in that flow's walk, not an alphabetical order. The same entry on both sides gives empty differences.
 
+### List the entries that reach a function
+
+Find every entry that reaches a function, and how far away it is:
+
+```sh
+npx c4yourself callers src/db/query.ts#run tsconfig.json
+```
+
+The node is a function id from the functions level, with one leading `./` ignored. The output has `formatVersion` 2, `kind` `callers` and `level` `functions`, with one graph per condition set, and `--conditions` works as at the other levels. It prints JSON only. Two runs print the same bytes.
+
+The walk follows two kinds of step, a call edge and a reference, so a function passed as a value still reaches the target. Every path step is `{ "from", "to", "kind", "file", "line" }`, where `kind` is `call` or `reference` and `file` and `line` are the site.
+
+Each graph carries `conditions`, `complete`, `target`, `gaps` and `entries`. `gaps` holds all four reasons with counts, `unresolved`, `indirect`, `declaration-without-source` and `anonymous`.
+
+Without `--entries`, the entries are every function and every module with no incoming call and no incoming reference. A node's call or reference to itself is ignored for that test, so a recursive function is still an entry. A module is always an entry, because a call or reference never targets one.
+
+`--entries <glob>` is repeatable, uses the glob syntax from the check rules and is matched against node ids, including module ids. A pattern that matches nothing is a usage error. A pattern that matches nodes which cannot reach the target is not an error, the list is empty and the gap counts stay visible.
+
+Each entry is `{ "id", "distance", "path" }`. `distance` counts steps and `path` is one shortest path from the entry to the target. Entries are ordered by distance, then id, and a tie between equally short paths follows the document's edge order. An entry that is the target itself has distance 0 and an empty path.
+
+```json
+{
+  "formatVersion": 2,
+  "kind": "callers",
+  "level": "functions",
+  "tsconfigs": ["tsconfig.json"],
+  "graphs": [
+    {
+      "conditions": null,
+      "complete": false,
+      "target": "src/db/query.ts#run",
+      "gaps": {
+        "unresolved": 1,
+        "indirect": 2,
+        "declaration-without-source": 0,
+        "anonymous": 0
+      },
+      "entries": [
+        {
+          "id": "src/main.ts#load",
+          "distance": 2,
+          "path": [
+            {
+              "from": "src/main.ts#load",
+              "to": "src/db/index.ts#open",
+              "kind": "call",
+              "file": "src/main.ts",
+              "line": 12
+            },
+            {
+              "from": "src/db/index.ts#open",
+              "to": "src/db/query.ts#run",
+              "kind": "reference",
+              "file": "src/db/index.ts",
+              "line": 4
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+`complete` here covers the whole graph, not one path. It is false when the graph holds a call it cannot name, because that call could be the one that reaches the target. `flow` keeps the narrower meaning, where `complete` covers only the walk.
+
 ## Check imports
 
 Add a `c4yourself.json` to your project:
