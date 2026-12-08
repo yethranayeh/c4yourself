@@ -21,7 +21,7 @@ Commands:
   check       Check a project's import graph for cycles and gaps.
   query       Print one node's neighbours from the import graph as JSON.
   flow        Print the calls one function can make as JSON.
-  callers     Print the entries that reach a function as JSON.
+  callers     Print the entries that reach a function as text.
 
 Options:
   -h, --help  Show this help.

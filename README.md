@@ -14,7 +14,7 @@ The aim is to _never_ draw anything in the map by hand so as to avoid drift and 
 npm install --save-dev c4yourself typescript
 ```
 
-c4yourself reads your project with your project's own TypeScript, so `typescript` must be installed next to it. TypeScript 5.9 and 6.0 are supported. It runs on Node 22 or later and never runs your project's code.
+c4yourself reads your project with your project's own TypeScript, so `typescript` must be installed next to it. TypeScript 5.9 and 6.0 are supported. It runs on Node 22 or later and never runs your project's code. `check` and `callers` print text by default, with `--json` for the document. `graph`, `query` and `flow` print JSON only.
 
 ## Print the import graph
 
@@ -234,7 +234,16 @@ Find every entry that reaches a function, and how far away it is:
 npx c4yourself callers src/db/query.ts#run tsconfig.json
 ```
 
-The node is a function id from the functions level, with one leading `./` ignored. The output has `formatVersion` 2, `kind` `callers` and `level` `functions`, with one graph per condition set, and `--conditions` works as at the other levels. It prints JSON only. Two runs print the same bytes.
+The node is a function id from the functions level, with one leading `./` ignored. Text is the default, and `--json` prints the document instead: `formatVersion` 2, `kind` `callers` and `level` `functions`, with one graph per condition set, and `--conditions` works as at the other levels. Two runs print the same bytes.
+
+The default output is text, one line per entry with its distance and full path, then the gap counts and, when the map is incomplete, a last line saying so. `->` marks a call and `=>` a reference, so a line can be copied into `flow` or `callers`.
+
+```text
+src/db/query.ts#run: 1 entry, complete false
+d2  src/main.ts#load -> src/db/index.ts#open => src/db/query.ts#run
+gaps: unresolved 1, indirect 2, declaration-without-source 0, anonymous 0
+complete false: a call the map cannot name can hide an entry or a step.
+```
 
 The walk follows two kinds of step, a call edge and a reference, so a function passed as a value still reaches the target. Every path step is `{ "from", "to", "kind", "file", "line" }`, where `kind` is `call` or `reference` and `file` and `line` are the site.
 
@@ -247,6 +256,8 @@ A function held in an object that other code uses later, such as a validator in 
 `--entries <glob>` is repeatable, uses the glob syntax from the check rules and is matched against node ids, including module ids. A pattern that matches nothing is a usage error. A pattern that matches nodes which cannot reach the target is not an error, the list is empty and the gap counts stay visible.
 
 Each entry is `{ "id", "distance", "path" }`. `distance` counts steps and `path` is one shortest path from the entry to the target. Entries are ordered by distance, then id, and a tie between equally short paths follows the document's edge order. An entry that is the target itself has distance 0 and an empty path.
+
+The same run with `--json` prints the document:
 
 ```json
 {

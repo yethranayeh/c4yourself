@@ -1,13 +1,14 @@
 import { parseArgs } from "node:util";
 
 import { callersFrom, CallersInputError } from "./callers.ts";
+import { formatCallersText } from "./callers-text.ts";
 import { FlowInputError } from "./flow.ts";
 import { GraphInputError } from "./graph/build.ts";
 import type { CommandIo } from "./graph-command.ts";
 
 export const callersHelpText = `Usage: c4yourself callers [options] <node> <tsconfig>...
 
-Prints the entries that reach one function, as JSON, without running project
+Prints the entries that reach one function as text, without running project
 code. The node is a function id from the functions level, with one leading
 './' ignored. Emits one graph per condition set.
 
@@ -26,6 +27,10 @@ The target itself, when it is an entry, has distance 0 and an empty path. An
 entry that cannot reach the target is left out, and entries are ordered by
 distance, then by id.
 
+An entry prints as 'd<distance>', then its shortest path, where '->' is a
+call and '=>' is a reference. The gap counts follow the entries, and an
+incomplete graph ends with a line saying so.
+
 --entries <glob> replaces the entry rule with the node ids matching the glob,
 modules included. The syntax is the check rules' glob syntax, where '*' stays
 within a segment and '**' crosses segments. Repeat it to add more patterns,
@@ -40,6 +45,7 @@ Options:
   --entries <glob>      The entry node patterns. Repeat for more patterns.
   --conditions <names>  A comma-separated condition set, such as bun or
                         browser,worker. Repeat for more sets.
+  --json                Print the JSON document instead of text.
   -h, --help            Show this help.
 `;
 
@@ -54,6 +60,7 @@ type ParsedCallers = {
   values: {
     entries?: Array<string>;
     conditions?: Array<string>;
+    json?: boolean;
     help?: boolean;
   };
   positionals: Array<string>;
@@ -100,6 +107,7 @@ export function runCallers(args: Array<string>, io: CommandIo): number {
       options: {
         entries: { type: "string", multiple: true },
         conditions: { type: "string", multiple: true },
+        json: { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
       allowPositionals: true,
@@ -120,7 +128,12 @@ export function runCallers(args: Array<string>, io: CommandIo): number {
 
   try {
     const document = callersFrom({ ...validation.arguments, cwd: process.cwd() });
-    io.stdout(`${JSON.stringify(document, null, 2)}\n`);
+    if (parsed.values.json) {
+      io.stdout(`${JSON.stringify(document, null, 2)}\n`);
+      return 0;
+    }
+    const matchedEntries = validation.arguments.entries.length > 0;
+    io.stdout(formatCallersText(document, { matchedEntries }));
     return 0;
   } catch (error) {
     if (

@@ -20,7 +20,7 @@ function runCallers(cwd: string, ...args: Array<string>) {
 }
 
 function callersOf(cwd: string, ...args: Array<string>): CallersDocument {
-  const result = runCallers(cwd, ...args);
+  const result = runCallers(cwd, "--json", ...args);
   expect(result.exitCode).toBe(0);
   expect(result.stderr).toBe("");
   return JSON.parse(result.stdout);
