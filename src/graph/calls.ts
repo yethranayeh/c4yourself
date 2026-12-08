@@ -179,7 +179,7 @@ function mappedTarget(declaration: ts.Node, context: CallContext): CallTarget {
   return { type: "gap", reason: "declaration-without-source" };
 }
 
-function classifyDeclaration(declaration: ts.Node, context: CallContext): CallTarget {
+export function classifyDeclaration(declaration: ts.Node, context: CallContext): CallTarget {
   const file = declaration.getSourceFile();
   if (context.isDefaultLibrary(file) || isInNodeModules(file.fileName)) {
     return { type: "external" };

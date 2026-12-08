@@ -124,7 +124,7 @@ Every specifier fits on one line. A recognised form renders short, and anything 
 
 Only a call expression, a `new` expression and a tagged template are calls. A call in a default parameter initializer belongs to the function that declares the parameter. An overloaded function resolves to its implementation. A call through `.call`, `.apply` or `.bind` targets the function its receiver resolves to when that receiver resolves to a node. Otherwise the normal rules apply to the whole call, and the specifier renders as `f.call`.
 
-A property read that runs a getter, a decorator, an assignment that runs a setter and a function reference passed as an argument are not calls. A dynamic `import()` loads a module and stays in the file graph, so it is not a call site.
+A property read that runs a getter, a decorator and an assignment that runs a setter are not calls. A named function passed as a value is a reference, described below. A dynamic `import()` loads a module and stays in the file graph, so it is not a call site.
 
 A call that cannot be named is a gap, `{ "from", "line", "specifier", "reason" }`:
 
@@ -135,6 +135,8 @@ A call that cannot be named is a gap, `{ "from", "line", "specifier", "reason" }
 
 Calls depend on the condition set. A conditional import can make the same specifier resolve to a different file, so each condition graph resolves its calls against its own TypeScript program. The default graph reuses the program the nodes were built from, so the nodes never vary by condition set. A call gap does not change the functions document's `complete`, which still describes the file graph for that condition graph.
 
+Each condition graph also carries `references`, one record per named function used as a value, `{ "from", "to", "file", "line" }`. `from` is the nearest enclosing function node or the module node, `to` is the referenced function node in any module of the document, `file` is the file of the use and `line` is 1-based. It counts when the function is passed as an argument, assigned to a variable, a property, a class field, an object or array element, or returned or exported by name. A reference does not prove the function runs. The callee of a call, `new` or tagged template is not a reference, and neither is a declaration name or an identifier in an import or export clause, so importing a function is not a use of it. A reference to something with no node, such as a function from an installed package or a declaration file, records nothing. References are never edges in the call graph. The list is the same in every condition graph, sorted by `from`, then `line`, then `to`, with duplicates removed, so two runs are byte-identical.
+
 Duplicate records by full content are removed, so a file included by two tsconfigs contributes one edge per site. Two runs are byte-identical.
 
 ```sh
@@ -142,7 +144,7 @@ npx c4yourself query src/main.ts --level functions tsconfig.json
 npx c4yourself query src/main.ts#load --level functions tsconfig.json
 ```
 
-At this level the node is the document's own record and `children` lists the nodes directly below it. `calls` lists the calls the node makes as `{ "to", "line", "specifier" }`, `calledBy` lists the records of the calls that target it as `{ "from", "line", "specifier" }`, `externals` lists the external calls it makes as `{ "line", "specifier" }` in document order, and `gaps` lists the calls it cannot name as `{ "line", "specifier", "reason" }`. `imports` and `importedBy` are not part of this level.
+At this level the node is the document's own record and `children` lists the nodes directly below it. `calls` lists the calls the node makes as `{ "to", "line", "specifier" }`, `calledBy` lists the records of the calls that target it as `{ "from", "line", "specifier" }`, `externals` lists the external calls it makes as `{ "line", "specifier" }` in document order, `references` lists the references the node makes as `{ "to", "file", "line" }`, `referencedBy` lists the references that target it as `{ "from", "file", "line" }`, and `gaps` lists the calls it cannot name as `{ "line", "specifier", "reason" }`. `imports` and `importedBy` are not part of this level.
 
 ### Follow the calls from one function
 

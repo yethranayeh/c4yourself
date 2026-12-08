@@ -8,6 +8,8 @@ export {
   type FunctionCallSite,
   type FunctionGapSite,
   type FunctionNeighbourGraph,
+  type FunctionReferenceIncoming,
+  type FunctionReferenceSite,
   type NeighbourEdge,
   type NeighbourGraph,
   type NeighbourQuery,

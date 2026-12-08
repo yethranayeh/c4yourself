@@ -26,6 +26,13 @@ import {
   type FunctionNodes,
   type FunctionTreeNode,
 } from "./function-nodes.ts";
+import {
+  emptyReferenceRecords,
+  type FunctionReference,
+  type ReferenceRecords,
+  scanReferences,
+  sortedReferences,
+} from "./references.ts";
 import { type OutputMapping, outputMappingOf } from "./resolve.ts";
 
 export type { FunctionKind, FunctionNode, FunctionTreeNode, ModuleNode } from "./function-nodes.ts";
@@ -37,6 +44,7 @@ export type FunctionConditionGraph = {
   edges: Array<FunctionCallEdge>;
   gaps: Array<FunctionCallGap>;
   externals: Array<FunctionCallExternal>;
+  references: Array<FunctionReference>;
 };
 export type FunctionImportGraph = {
   formatVersion: 2;
@@ -50,13 +58,14 @@ type ProgramFunctions = {
   nodesFor: (sourceFile: ts.SourceFile) => FunctionNodes;
 };
 
-type CallScanOptions = {
+type ContextOptions = {
   rootIds: Set<string>;
   functionIds: Set<string>;
   mappings: Array<OutputMapping>;
   toOutputPath: (file: string) => string;
-  records: CallRecords;
 };
+
+type CallScanOptions = ContextOptions & { records: CallRecords };
 
 type ConditionSource = {
   configs: Array<LoadedConfig>;
@@ -108,8 +117,8 @@ function programsForCondition(
   );
 }
 
-function scanProgramCalls(run: ProgramFunctions, options: CallScanOptions): void {
-  const context: CallContext = {
+function callContext(run: ProgramFunctions, options: ContextOptions): CallContext {
+  return {
     checker: run.program.getTypeChecker(),
     rootIds: options.rootIds,
     functionIds: options.functionIds,
@@ -118,6 +127,10 @@ function scanProgramCalls(run: ProgramFunctions, options: CallScanOptions): void
     idsFor: (sourceFile) => run.nodesFor(sourceFile).ids,
     isDefaultLibrary: (sourceFile) => run.program.isSourceFileDefaultLibrary(sourceFile),
   };
+}
+
+function scanProgramCalls(run: ProgramFunctions, options: CallScanOptions): void {
+  const context = callContext(run, options);
   for (const sourceFile of scannedFiles(run.program)) {
     const moduleId = options.toOutputPath(sourceFile.fileName);
     if (!options.rootIds.has(moduleId)) {
@@ -125,6 +138,24 @@ function scanProgramCalls(run: ProgramFunctions, options: CallScanOptions): void
     }
     scanCalls(sourceFile, context, options.records);
   }
+}
+
+function referenceRecordsOf(
+  runs: Array<ProgramFunctions>,
+  options: ContextOptions,
+): ReferenceRecords {
+  const records = emptyReferenceRecords();
+  for (const run of runs) {
+    const context = callContext(run, options);
+    for (const sourceFile of scannedFiles(run.program)) {
+      const moduleId = options.toOutputPath(sourceFile.fileName);
+      if (!options.rootIds.has(moduleId)) {
+        continue;
+      }
+      scanReferences(sourceFile, context, records);
+    }
+  }
+  return records;
 }
 
 /** Lists the named functions and methods of every module, under the file graph's condition sets. */
@@ -152,6 +183,9 @@ export function buildFunctionGraph(graph: ImportGraph, cwd: string): FunctionImp
     }
   }
   const functionIds = new Set(functions.keys());
+  const references = sortedReferences(
+    referenceRecordsOf(defaults, { rootIds, functionIds, mappings, toOutputPath }),
+  );
   const nodes: Array<FunctionTreeNode> = [];
   for (const id of rootIds) {
     nodes.push({ id, name: posix.basename(id), parent: null, kind: "module" });
@@ -176,6 +210,7 @@ export function buildFunctionGraph(graph: ImportGraph, cwd: string): FunctionImp
         edges: calls.edges,
         gaps: calls.gaps,
         externals: calls.externals,
+        references,
       };
     }),
   };

@@ -67,6 +67,8 @@ export type FunctionCallSite = { to: string; line: number; specifier: string };
 export type FunctionCallIncoming = { from: string; line: number; specifier: string };
 export type FunctionCallExternalSite = { line: number; specifier: string };
 export type FunctionGapSite = { line: number; specifier: string; reason: CallGapReason };
+export type FunctionReferenceSite = { to: string; file: string; line: number };
+export type FunctionReferenceIncoming = { from: string; file: string; line: number };
 export type FunctionNeighbourGraph = {
   conditions: Array<string> | null;
   complete: boolean;
@@ -76,6 +78,8 @@ export type FunctionNeighbourGraph = {
   calledBy: Array<FunctionCallIncoming>;
   gaps: Array<FunctionGapSite>;
   externals: Array<FunctionCallExternalSite>;
+  references: Array<FunctionReferenceSite>;
+  referencedBy: Array<FunctionReferenceIncoming>;
 };
 export type NeighbourGraph =
   | FileNeighbourGraph
@@ -326,6 +330,24 @@ function functionExternalSites(
     .map((external) => ({ line: external.line, specifier: external.specifier }));
 }
 
+function functionReferenceSites(
+  graph: FunctionConditionGraph,
+  id: string,
+): Array<FunctionReferenceSite> {
+  return graph.references
+    .filter((reference) => reference.from === id)
+    .map((reference) => ({ to: reference.to, file: reference.file, line: reference.line }));
+}
+
+function functionReferenceIncoming(
+  graph: FunctionConditionGraph,
+  id: string,
+): Array<FunctionReferenceIncoming> {
+  return graph.references
+    .filter((reference) => reference.to === id)
+    .map((reference) => ({ from: reference.from, file: reference.file, line: reference.line }));
+}
+
 function functionNeighbourGraph(graph: FunctionConditionGraph, id: string): FunctionNeighbourGraph {
   const node = findById(graph.nodes, id);
   if (node === undefined) {
@@ -342,6 +364,8 @@ function functionNeighbourGraph(graph: FunctionConditionGraph, id: string): Func
     calledBy: functionCallIncoming(graph, id),
     gaps: functionGapSites(graph, id),
     externals: functionExternalSites(graph, id),
+    references: functionReferenceSites(graph, id),
+    referencedBy: functionReferenceIncoming(graph, id),
   };
 }
 
