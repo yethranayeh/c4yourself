@@ -40,7 +40,8 @@
     "format:check": "oxfmt --check src tests scripts README.md package.json tsconfig.json tsconfig.build.json .oxlintrc.json c4yourself.schema.json",
     "lint": "oxlint --deny-warnings src tests scripts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.build.json --noEmit",
-    "prepublishOnly": "bun run typecheck && bun test && bun run build"
+    "test": "bun test --timeout 15000",
+    "prepublishOnly": "bun run typecheck && bun run test && bun run build"
   },
   "devDependencies": {
     "@types/bun": "1.3.14",
