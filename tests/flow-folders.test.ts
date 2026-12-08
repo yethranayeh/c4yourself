@@ -57,7 +57,7 @@ describe("c4yourself flow folders", () => {
     const graphs = foldersDocument(document).graphs;
     expect(graphs).toHaveLength(1);
     const expected = JSON.parse(`{
-      "conditions": null, "complete": true, "entry": "src/a/entry.ts#run",
+      "conditions": null, "complete": false, "entry": "src/a/entry.ts#run",
       "pairs": [
         {"index": 1, "from": "src/a", "to": "src/b", "callSites": 2, "first": {"from": "src/a/first.ts#first", "to": "src/b/one.ts#fromB", "file": "src/a/first.ts", "line": 5}},
         {"index": 2, "from": "src/b", "to": "src/a", "callSites": 1, "first": {"from": "src/b/one.ts#fromB", "to": "src/a/back.ts#backToA", "file": "src/b/one.ts", "line": 6}},
@@ -78,6 +78,20 @@ describe("c4yourself flow folders", () => {
     expect(depthOf("src/c/one.ts#fromC")).toBe(1);
     const foldersArgs = ["src/a/entry.ts#run", "--level", "folders", "tsconfig.json"];
     expect(runFlow(cwd, ...foldersArgs).stdout).toBe(runFlow(cwd, ...foldersArgs).stdout);
+  });
+
+  test("reports complete false when the walk reaches a gap and true when it reaches none", () => {
+    const cwd = fixture("flow-folders");
+    const withGap = foldersDocument(
+      flowOf(cwd, "src/a/entry.ts#run", "--level", "folders", "tsconfig.json"),
+    ).graphs[0]!;
+    expect(withGap.complete).toBe(false);
+    expect(withGap.gaps).not.toEqual([]);
+    const withoutGap = foldersDocument(
+      flowOf(cwd, "src/a/other.ts#other", "--level", "folders", "tsconfig.json"),
+    ).graphs[0]!;
+    expect(withoutGap.complete).toBe(true);
+    expect(withoutGap.gaps).toEqual([]);
   });
 
   test("drills into one pair's call sites", () => {

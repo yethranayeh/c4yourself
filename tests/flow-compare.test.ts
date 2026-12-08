@@ -46,7 +46,7 @@ const compareArgs = [
 const sideA: FlowCompareSide = {
   entry: "src/list.ts#listEntry",
   functions: 6,
-  complete: true,
+  complete: false,
   gaps: [
     {
       kind: "gap",
@@ -81,6 +81,14 @@ describe("c4yourself flow --compare", () => {
     const graph = firstGraph(compareOf(fixture("flow-compare"), ...compareArgs));
     expect(graph.a).toEqual(sideA);
     expect(graph.b).toEqual(sideB);
+  });
+
+  test("reports complete from each side's own walk", () => {
+    const graph = firstGraph(compareOf(fixture("flow-compare"), ...compareArgs));
+    expect(graph.a.complete).toBe(false);
+    expect(graph.a.gaps).not.toEqual([]);
+    expect(graph.b.complete).toBe(true);
+    expect(graph.b.gaps).toEqual([]);
   });
 
   test("lists each entry at the head of its own difference with a null first", () => {

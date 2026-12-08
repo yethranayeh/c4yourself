@@ -85,9 +85,17 @@ describe("c4yourself flow", () => {
     expect(document.tsconfigs).toEqual(["tsconfig.json"]);
     const graph = firstGraph(document);
     expect(graph.conditions).toBeNull();
-    expect(graph.complete).toBe(true);
+    expect(graph.complete).toBe(false);
     expect(graph.entry).toBe("src/nested.ts#top");
     expect(graph.steps).toEqual(nestedTopSteps);
+  });
+
+  test("reports complete false when the walk reaches a gap and true when it reaches none", () => {
+    const cwd = fixture("flow");
+    expect(firstGraph(flowOf(cwd, "src/nested.ts#top", "tsconfig.json")).complete).toBe(false);
+    expect(firstGraph(flowOf(cwd, "src/diamond.ts#diamondEntry", "tsconfig.json")).complete).toBe(
+      true,
+    );
   });
 
   test("strips one leading ./ from the entry", () => {

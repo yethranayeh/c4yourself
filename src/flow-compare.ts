@@ -62,7 +62,7 @@ function walkSide(conditionGraph: FunctionConditionGraph, entry: string): SideWa
     ids.push(step.to);
     firstById.set(step.to, { caller: step.from, file: fileOf(step.from), line: step.line });
   }
-  return { entry, ids, firstById, gaps, complete: conditionGraph.complete };
+  return { entry, ids, firstById, gaps, complete: gaps.length === 0 };
 }
 
 function sideRecord(walk: SideWalk): FlowCompareSide {

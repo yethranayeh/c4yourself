@@ -133,7 +133,7 @@ A call that cannot be named is a gap, `{ "from", "line", "specifier", "reason" }
 - `declaration-without-source`: the resolved declaration is a function-like declaration with no body in a mapped or declaration file, such as a project `.d.ts`, a `declare function` in a `.ts`, or the implicit constructor of a class that declares none.
 - `anonymous`: the target is an anonymous function expression in a mapped file, which is not a node.
 
-Calls depend on the condition set. A conditional import can make the same specifier resolve to a different file, so each condition graph resolves its calls against its own TypeScript program. The default graph reuses the program the nodes were built from, so the nodes never vary by condition set. A call gap does not change `complete`, which still describes the file graph for that condition graph.
+Calls depend on the condition set. A conditional import can make the same specifier resolve to a different file, so each condition graph resolves its calls against its own TypeScript program. The default graph reuses the program the nodes were built from, so the nodes never vary by condition set. A call gap does not change the functions document's `complete`, which still describes the file graph for that condition graph.
 
 Duplicate records by full content are removed, so a file included by two tsconfigs contributes one edge per site. Two runs are byte-identical.
 
@@ -156,7 +156,7 @@ The entry is a function id from the functions level, with one leading `./` ignor
 
 The walk is depth first over the call graph, and within a function it follows the document's order of `line`, then `to`, then `specifier`. Every step carries `kind`, `depth`, `from`, `line` and `specifier`. `depth` is 1 for a call the entry makes and one more for each level below. A call step carries `to`, a gap step carries `reason`, and an external step carries neither. Calls, external calls and gaps all appear, so the sequence shows where the flow leaves the code.
 
-A flow follows the call graph, not a run. Branches, loops and callbacks mean a real run can take a different path, so the steps are the calls the code can make and the order they appear in it. A gap step marks where the walk cannot follow the code, such as a call through a function-typed value.
+A flow follows the call graph, not a run. Branches, loops and callbacks mean a real run can take a different path, so the steps are the calls the code can make and the order they appear in it. A gap step marks where the walk cannot follow the code, such as a call through a function-typed value. `complete` describes the walk rather than the file graph: at both levels it is false when the walk reaches a gap step and true when it reaches none.
 
 The entry counts as reached before the walk begins. The first arrival at a function expands its calls, and any later step to a function already reached is marked `"repeated": true` and does not recurse. That one rule ends cycles and shows a diamond's shared callee once expanded and once repeated.
 
@@ -200,7 +200,7 @@ This view is an overview of which folders a flow touches. Two flows that differ 
 }
 ```
 
-A call with both ends in one folder is left out, and `internalCallSites` reports how many. Gaps stay attached to their folder in `gaps`, and `externals` counts external calls per folder. The view is built from the complete walk, so no step is dropped before folding.
+A call with both ends in one folder is left out, and `internalCallSites` reports how many. Gaps stay attached to their folder in `gaps`, and that list decides `complete`, which is false when it is not empty. `externals` counts external calls per folder. The view is built from the complete walk, so no step is dropped before folding.
 
 Read the sites behind one pair with the functions view:
 
@@ -208,7 +208,7 @@ Read the sites behind one pair with the functions view:
 npx c4yourself flow src/main.ts#load --level functions --between src:src/db tsconfig.json
 ```
 
-The output is the functions document with a top-level `between` and only that pair's call steps, in walk order. Their count equals the pair's `callSites`.
+The output is the functions document with a top-level `between` and only that pair's call steps, in walk order. Their count equals the pair's `callSites`. The `--between` document keeps `complete` for the whole walk, not for the filtered steps, so a false value means the walk it came from reached a gap even when the printed steps do not include one.
 
 ### Compare two flows
 
@@ -218,7 +218,7 @@ Compare two entries by the functions each one reaches:
 npx c4yourself flow src/main.ts#load --compare src/main.ts#run tsconfig.json
 ```
 
-The output has `kind` `flow-compare` and `level` `functions`, and one graph per condition set as at the other levels. It prints JSON only and compares at the functions level only. Each side carries its `entry`, its `functions` count, its `complete` and its `gaps`, copied from that side's walk. `functions` counts the entry function.
+The output has `kind` `flow-compare` and `level` `functions`, and one graph per condition set as at the other levels. It prints JSON only and compares at the functions level only. Each side carries its `entry`, its `functions` count, its `complete` and its `gaps`, copied from that side's walk. Each side's `complete` follows the same rule over its own walk. `functions` counts the entry function.
 
 `shared` counts the functions both sides reach. `onlyA` and `onlyB` list the functions only the first or only the second entry reaches, each as `{ "id", "first" }`. Only A means only A reaches the function through resolved calls, so a call the walk reports as a gap reaches nothing.
 

@@ -9,7 +9,6 @@ import type {
 
 type FolderGraphInput = {
   conditions: Array<string> | null;
-  complete: boolean;
   entry: string;
   steps: Array<FlowStep>;
   folderOf: (id: string) => string;
@@ -83,7 +82,7 @@ export function flowFolderGraph(input: FolderGraphInput): FlowFolderGraph {
 
   return {
     conditions: input.conditions,
-    complete: input.complete,
+    complete: gaps.length === 0,
     entry: input.entry,
     pairs,
     internalCallSites,

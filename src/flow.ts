@@ -311,6 +311,11 @@ export function walkFlow(conditionGraph: FunctionConditionGraph, entry: string):
   return state.steps;
 }
 
+/** True when the walk reached no gap step. */
+function walkComplete(steps: Array<FlowStep>): boolean {
+  return steps.every((step) => step.kind !== "gap");
+}
+
 function assertFunctionNode(functions: FunctionImportGraph, id: string): void {
   const nodes = functions.graphs[0]?.nodes ?? [];
   const node = nodes.find((candidate) => candidate.id === id);
@@ -361,7 +366,6 @@ export function flowFrom(options: FlowOptions): FlowDocument {
       graphs: functions.graphs.map((conditionGraph) =>
         flowFolderGraph({
           conditions: conditionGraph.conditions,
-          complete: conditionGraph.complete,
           entry: id,
           steps: walkFlow(conditionGraph, id),
           folderOf,
@@ -369,24 +373,21 @@ export function flowFrom(options: FlowOptions): FlowDocument {
       ),
     };
   }
-  const stepsFor = (conditionGraph: FunctionConditionGraph): Array<FlowStep> => {
-    const steps = walkFlow(conditionGraph, id);
-    if (options.between === null) {
-      return steps;
-    }
-    return selectBetweenSteps(steps, folderOf, options.between);
-  };
   const document: FlowFunctionsDocument = {
     formatVersion: 2,
     kind: "flow",
     level: "functions",
     tsconfigs: graph.tsconfigs,
-    graphs: functions.graphs.map((conditionGraph) => ({
-      conditions: conditionGraph.conditions,
-      complete: conditionGraph.complete,
-      entry: id,
-      steps: stepsFor(conditionGraph),
-    })),
+    graphs: functions.graphs.map((conditionGraph) => {
+      const steps = walkFlow(conditionGraph, id);
+      return {
+        conditions: conditionGraph.conditions,
+        complete: walkComplete(steps),
+        entry: id,
+        steps:
+          options.between === null ? steps : selectBetweenSteps(steps, folderOf, options.between),
+      };
+    }),
   };
   if (options.between === null) {
     return document;
