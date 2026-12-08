@@ -59,7 +59,9 @@ runtimeCycles, gaps, ruleViolations and dynamicCycles, each finding with
 the condition sets it was found in. A run that cannot complete prints
 { "error": { "code", "message" } } on stderr instead, with the code
 not_found (the config or a tsconfig is missing), invalid_input (bad
-arguments, config or tsconfig) or internal (anything else).
+arguments, config or tsconfig), unsupported_typescript (the installed
+TypeScript lacks the compiler API c4yourself reads) or internal (anything
+else).
 
 Options:
   --config <file>  The config file. Default: ${defaultConfigFile} in the

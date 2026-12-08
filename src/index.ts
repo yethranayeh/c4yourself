@@ -21,3 +21,5 @@ export {
   type SiteGap,
   type SiteIncomingEdge,
 } from "./query.ts";
+
+export { UnsupportedTypeScriptError } from "./graph/build.ts";

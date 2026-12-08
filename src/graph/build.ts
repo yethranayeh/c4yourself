@@ -1,5 +1,6 @@
 import type { OutputMapping, ResolveContext } from "./resolve.ts";
 
+import { readFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
@@ -56,7 +57,7 @@ export type BuildGraphOptions = {
 };
 
 /** Whether an input is missing or present but unusable. */
-export type InputErrorCode = "not_found" | "invalid_input";
+export type InputErrorCode = "not_found" | "invalid_input" | "unsupported_typescript";
 
 /** A problem with the input, such as a tsconfig that cannot be read. */
 export class GraphInputError extends Error {
@@ -66,6 +67,46 @@ export class GraphInputError extends Error {
     super(message);
     this.code = code;
   }
+}
+
+/** A TypeScript install that does not carry the compiler API c4yourself reads. */
+export class UnsupportedTypeScriptError extends GraphInputError {
+  constructor(message: string) {
+    super(message, "unsupported_typescript");
+    this.name = "UnsupportedTypeScriptError";
+  }
+}
+
+/** The parts of the TypeScript module that the compiler API check reads. */
+export type TypeScriptModule = {
+  version: string;
+  sys?: { fileExists?: unknown };
+  createProgram?: unknown;
+};
+
+/** Reads the supported TypeScript range from the package's peer dependencies. */
+function supportedTypeScriptRange(): string {
+  const packageJson = JSON.parse(
+    readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+  );
+  return packageJson.peerDependencies.typescript;
+}
+
+/** Stops a run when the loaded TypeScript does not carry the compiler API c4yourself reads. */
+export function assertCompilerApi(compiler: TypeScriptModule = ts): void {
+  const hasCompilerApi =
+    typeof compiler.sys?.fileExists === "function" && typeof compiler.createProgram === "function";
+  if (hasCompilerApi) {
+    return;
+  }
+
+  const range = supportedTypeScriptRange();
+  // The last alternative is the newest supported range.
+  const alternatives = range.split("||").map((alternative) => alternative.trim());
+  const installSpec = `typescript@${alternatives[alternatives.length - 1]}`;
+  throw new UnsupportedTypeScriptError(
+    `TypeScript ${compiler.version} does not provide the compiler API c4yourself reads. c4yourself supports typescript ${range}. Install a supported version: npm install --save-dev "${installSpec}"`,
+  );
 }
 
 export type LoadedConfig = { path: string; parsed: ts.ParsedCommandLine };
@@ -266,6 +307,7 @@ export function compareRecordStrings(left: string, right: string): number {
 
 /** Builds the module-level import graph of the given tsconfigs, once per condition set, without running any code. */
 export function buildImportGraph(options: BuildGraphOptions): ImportGraph {
+  assertCompilerApi();
   const toOutputPath = createOutputPathMapper(options.cwd);
   const configs = options.tsconfigs.map(loadConfig);
   const mappings = configs.flatMap(
