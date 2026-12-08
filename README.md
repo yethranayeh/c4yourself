@@ -242,6 +242,8 @@ Each graph carries `conditions`, `complete`, `target`, `gaps` and `entries`. `ga
 
 Without `--entries`, the entries are every function and every module with no incoming call and no incoming reference. A node's call or reference to itself is ignored for that test, so a recursive function is still an entry. A module is always an entry, because a call or reference never targets one.
 
+A function held in an object that other code uses later, such as a validator in a schema, is listed only under the module that builds the object. The code that uses the object through a library never appears, so an empty or short list does not prove that nothing is affected. This is separate from gaps, so it holds even when `complete` is true.
+
 `--entries <glob>` is repeatable, uses the glob syntax from the check rules and is matched against node ids, including module ids. A pattern that matches nothing is a usage error. A pattern that matches nodes which cannot reach the target is not an error, the list is empty and the gap counts stay visible.
 
 Each entry is `{ "id", "distance", "path" }`. `distance` counts steps and `path` is one shortest path from the entry to the target. Entries are ordered by distance, then id, and a tie between equally short paths follows the document's edge order. An entry that is the target itself has distance 0 and an empty path.

@@ -15,6 +15,12 @@ An entry is a node with no incoming call and no incoming reference, so it is
 where the flow starts. A node's call or reference to itself is ignored, so a
 recursive function is still an entry. Every module is an entry.
 
+A function held in an object that other code uses later, such as a validator
+in a schema, is listed only under the module that builds the object. The code
+that uses the object through a library never appears, so an empty or short
+list does not prove that nothing is affected. This is separate from gaps, so
+it holds even when complete is true.
+
 An entry's distance is the number of steps on a shortest path to the target.
 The target itself, when it is an entry, has distance 0 and an empty path. An
 entry that cannot reach the target is left out, and entries are ordered by
