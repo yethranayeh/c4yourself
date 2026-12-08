@@ -11,10 +11,10 @@ The aim is to _never_ draw anything in the map by hand so as to avoid drift and 
 ## Install
 
 ```sh
-npm install --save-dev c4yourself typescript
+npm install --save-dev c4yourself "typescript@^6.0.0"
 ```
 
-c4yourself reads your project with your project's own TypeScript, so `typescript` must be installed next to it. TypeScript 5.9 and 6.0 are supported. It runs on Node 22 or later and never runs your project's code. `check` and `callers` print text by default, with `--json` for the document. `graph`, `query` and `flow` print JSON only.
+c4yourself reads your project with your project's own TypeScript, so `typescript` must be installed next to it. TypeScript 5.9 and 6.0 are supported. Version 7.0 and later are not supported yet. npm's `latest` tag is 7.0, so installing `typescript` without a range makes every command stop with a message naming the supported versions, and the command above pins the range. A project that already has 5.9 or 6.0 only needs `c4yourself` added. It runs on Node 22 or later and never runs your project's code. `check` and `callers` print text by default, with `--json` for the document. `graph`, `query` and `flow` print JSON only.
 
 ## Print the import graph
 
@@ -22,7 +22,7 @@ c4yourself reads your project with your project's own TypeScript, so `typescript
 npx c4yourself graph tsconfig.json
 ```
 
-This prints the import graph of the files the tsconfig includes as JSON: `nodes`, `edges` with their kind (`runtime`, `erased` for type-only imports, or `dynamic`), `gaps` for imports it could not resolve, and `externals` for built-in and installed packages. Imports resolve the way TypeScript resolves them, including `paths`, workspace packages and package.json `imports` and `exports`. Each `--conditions bun` (or any other condition set) adds a graph that resolves conditional imports with that set.
+This prints the import graph of the files the tsconfig includes as JSON: `nodes`, `edges` with their kind (`runtime`, `erased` for type-only imports, or `dynamic`), `gaps` for imports it could not resolve, and `externals` for built-in and installed packages. `complete` is false when the graph holds a gap. Imports resolve the way TypeScript resolves them, including `paths`, workspace packages and package.json `imports` and `exports`. Each `--conditions bun` (or any other condition set) adds a graph that resolves conditional imports with that set.
 
 The kind says whether an import can hold up loading. Node is the reference.
 
@@ -236,7 +236,7 @@ npx c4yourself callers src/db/query.ts#run tsconfig.json
 
 The node is a function id from the functions level, with one leading `./` ignored. Text is the default, and `--json` prints the document instead: `formatVersion` 2, `kind` `callers` and `level` `functions`, with one graph per condition set, and `--conditions` works as at the other levels. Two runs print the same bytes.
 
-The default output is text, one line per entry with its distance and full path, then the gap counts and, when the map is incomplete, a last line saying so. `->` marks a call and `=>` a reference, so a line can be copied into `flow` or `callers`.
+The default output is text, one line per entry with its distance and full path, then the gap counts and, when the map is incomplete, a last line saying so. When nothing reaches the target, the line after the header says so. `->` marks a call and `=>` a reference, so a line can be copied into `flow` or `callers`.
 
 ```text
 src/db/query.ts#run: 1 entry, complete false
