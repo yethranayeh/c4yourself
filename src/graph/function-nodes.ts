@@ -397,3 +397,38 @@ export function functionNodesOf(sourceFile: ts.SourceFile, moduleId: string): Fu
   visit(sourceFile, state);
   return toFunctionNodes(state.candidates, moduleId);
 }
+
+/** The symbol a declaration path names in a source file, following property names through each type. */
+export function symbolAtPath(
+  sourceFile: ts.SourceFile,
+  path: string,
+  checker: ts.TypeChecker,
+): ts.Symbol | undefined {
+  const [first, ...rest] = path.split("/");
+  const nameNode = sourceFile.statements
+    .flatMap((statement): Array<ts.PropertyName | ts.BindingName | undefined> =>
+      ts.isVariableStatement(statement)
+        ? statement.declarationList.declarations.map((declaration) => declaration.name)
+        : [(statement as ts.DeclarationStatement).name],
+    )
+    .find((name) => propertyNameOf(name) === first);
+  if (nameNode === undefined) {
+    return undefined;
+  }
+  let symbol = checker.getSymbolAtLocation(nameNode);
+  for (const segment of rest) {
+    if (symbol === undefined) {
+      return undefined;
+    }
+    const hasDeclaredType =
+      (symbol.flags &
+        (ts.SymbolFlags.Class | ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) !==
+      0;
+    const location = symbol.valueDeclaration ?? symbol.declarations?.[0] ?? sourceFile;
+    const type = hasDeclaredType
+      ? checker.getDeclaredTypeOfSymbol(symbol)
+      : checker.getTypeOfSymbolAtLocation(symbol, location);
+    symbol = type.getProperty(segment);
+  }
+  return symbol;
+}

@@ -350,6 +350,12 @@ describe("c4yourself graph --level functions on a workspace", () => {
         line: 3,
         specifier: "double",
       },
+      {
+        from: "packages/app/src/main.ts",
+        to: "packages/lib/src/value.ts#double",
+        line: 4,
+        specifier: "operations.double",
+      },
     ]);
     expect(graph.externals).toEqual([]);
     expect(graph.gaps).toEqual([]);

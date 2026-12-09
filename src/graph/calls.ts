@@ -1,7 +1,7 @@
 import ts from "typescript";
 
 import { compareRecordStrings } from "./build.ts";
-import { declarationPath } from "./function-nodes.ts";
+import { declarationPath, symbolAtPath } from "./function-nodes.ts";
 import { isInNodeModules, type OutputMapping, sourceOfDeclaration } from "./resolve.ts";
 
 export type FunctionCallEdge = { from: string; to: string; line: number; specifier: string };
@@ -18,6 +18,13 @@ export type CallRecords = {
   gaps: Map<string, FunctionCallGap>;
   externals: Map<string, FunctionCallExternal>;
 };
+/** The program that analyzes a source file a declaration was mapped back to. */
+export type SourceProgram = {
+  checker: ts.TypeChecker;
+  file: ts.SourceFile;
+  /** The graph node id of a function declaration in that program, when it is a node. */
+  idOf: (declaration: ts.Node) => string | undefined;
+};
 export type CallContext = {
   checker: ts.TypeChecker;
   rootIds: Set<string>;
@@ -26,6 +33,7 @@ export type CallContext = {
   toOutputPath: (file: string) => string;
   idsFor: (sourceFile: ts.SourceFile) => Map<ts.Node, string>;
   isDefaultLibrary: (sourceFile: ts.SourceFile) => boolean;
+  sourceProgram: (file: string) => SourceProgram | undefined;
 };
 
 type CallNode = ts.CallExpression | ts.NewExpression | ts.TaggedTemplateExpression;
@@ -108,13 +116,13 @@ function isFunctionLikeWithoutBody(node: ts.Node): boolean {
 /** The declaration that carries the body of an overloaded function or method. */
 function implementationOf(
   declaration: ts.Node,
-  context: CallContext,
+  checker: ts.TypeChecker,
 ): ts.FunctionLikeDeclaration | undefined {
   const named = declaration as ts.NamedDeclaration;
   if (named.name === undefined) {
     return undefined;
   }
-  const symbol = context.checker.getSymbolAtLocation(named.name);
+  const symbol = checker.getSymbolAtLocation(named.name);
   if (symbol === undefined) {
     return undefined;
   }
@@ -144,13 +152,63 @@ function inDocumentTarget(declaration: ts.Node, context: CallContext): CallTarge
     return { type: "gap", reason: "declaration-without-source" };
   }
   if (isFunctionLikeWithoutBody(declaration)) {
-    const implementation = implementationOf(declaration, context);
+    const implementation = implementationOf(declaration, context.checker);
     if (implementation !== undefined) {
       return classifyDeclaration(implementation, context);
     }
     return { type: "gap", reason: "declaration-without-source" };
   }
   return { type: "gap", reason: "unresolved" };
+}
+
+/** The type of a symbol, descending into the declared type for a class, interface or type alias. */
+function symbolType(
+  symbol: ts.Symbol,
+  sourceFile: ts.SourceFile,
+  checker: ts.TypeChecker,
+): ts.Type {
+  const hasDeclaredType =
+    (symbol.flags &
+      (ts.SymbolFlags.Class | ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) !==
+    0;
+  if (hasDeclaredType) {
+    return checker.getDeclaredTypeOfSymbol(symbol);
+  }
+  const location = symbol.valueDeclaration ?? symbol.declarations?.[0] ?? sourceFile;
+  return checker.getTypeOfSymbolAtLocation(symbol, location);
+}
+
+/** The source node a declaration path value names, when the analyzed source has one. */
+function sourceValueTarget(
+  file: string,
+  path: string,
+  context: CallContext,
+): CallTarget | undefined {
+  const program = context.sourceProgram(file);
+  if (program === undefined) {
+    return undefined;
+  }
+  const symbol = symbolAtPath(program.file, path, program.checker);
+  if (symbol === undefined) {
+    return undefined;
+  }
+  let declaration = symbolType(symbol, program.file, program.checker)
+    .getCallSignatures()[0]
+    ?.getDeclaration();
+  if (declaration === undefined) {
+    return undefined;
+  }
+  if (isFunctionLikeWithoutBody(declaration)) {
+    declaration = implementationOf(declaration, program.checker);
+    if (declaration === undefined) {
+      return undefined;
+    }
+  }
+  const id = program.idOf(declaration);
+  if (id === undefined) {
+    return undefined;
+  }
+  return { type: "node", id };
 }
 
 /** Classifies a declaration under an output folder by mapping it back to its source. */
@@ -171,6 +229,10 @@ function mappedTarget(declaration: ts.Node, context: CallContext): CallTarget {
     const id = `${moduleId}#${path}`;
     if (context.functionIds.has(id)) {
       return { type: "node", id };
+    }
+    const valueTarget = sourceValueTarget(source.file, path, context);
+    if (valueTarget !== undefined) {
+      return valueTarget;
     }
   }
   if (isFunctionTypedValue(declaration)) {

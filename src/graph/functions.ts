@@ -19,6 +19,7 @@ import {
   type FunctionCallEdge,
   type FunctionCallExternal,
   type FunctionCallGap,
+  type SourceProgram,
 } from "./calls.ts";
 import {
   functionNodesOf,
@@ -63,6 +64,7 @@ type ContextOptions = {
   functionIds: Set<string>;
   mappings: Array<OutputMapping>;
   toOutputPath: (file: string) => string;
+  sourceProgram: (file: string) => SourceProgram | undefined;
 };
 
 type CallScanOptions = ContextOptions & { records: CallRecords };
@@ -104,6 +106,34 @@ function programFunctions(
   return { program, nodesFor: functionNodeCache(toOutputPath) };
 }
 
+/** Resolves a source file to the first program of a condition set that includes it. */
+function sourcePrograms(
+  runs: Array<ProgramFunctions>,
+): (file: string) => SourceProgram | undefined {
+  const cache = new Map<string, SourceProgram | undefined>();
+  function resolve(file: string): SourceProgram | undefined {
+    if (cache.has(file)) {
+      return cache.get(file);
+    }
+    let found: SourceProgram | undefined;
+    for (const run of runs) {
+      const sourceFile = run.program.getSourceFile(file);
+      if (sourceFile === undefined) {
+        continue;
+      }
+      found = {
+        checker: run.program.getTypeChecker(),
+        file: sourceFile,
+        idOf: (declaration) => run.nodesFor(declaration.getSourceFile()).ids.get(declaration),
+      };
+      break;
+    }
+    cache.set(file, found);
+    return found;
+  }
+  return resolve;
+}
+
 function programsForCondition(
   source: ConditionSource,
   conditions: Array<string> | null,
@@ -126,6 +156,7 @@ function callContext(run: ProgramFunctions, options: ContextOptions): CallContex
     toOutputPath: options.toOutputPath,
     idsFor: (sourceFile) => run.nodesFor(sourceFile).ids,
     isDefaultLibrary: (sourceFile) => run.program.isSourceFileDefaultLibrary(sourceFile),
+    sourceProgram: options.sourceProgram,
   };
 }
 
@@ -184,7 +215,13 @@ export function buildFunctionGraph(graph: ImportGraph, cwd: string): FunctionImp
   }
   const functionIds = new Set(functions.keys());
   const references = sortedReferences(
-    referenceRecordsOf(defaults, { rootIds, functionIds, mappings, toOutputPath }),
+    referenceRecordsOf(defaults, {
+      rootIds,
+      functionIds,
+      mappings,
+      toOutputPath,
+      sourceProgram: sourcePrograms(defaults),
+    }),
   );
   const nodes: Array<FunctionTreeNode> = [];
   for (const id of rootIds) {
@@ -198,9 +235,17 @@ export function buildFunctionGraph(graph: ImportGraph, cwd: string): FunctionImp
     tsconfigs: graph.tsconfigs,
     graphs: graph.graphs.map((conditionGraph) => {
       const programs = programsForCondition(source, conditionGraph.conditions, defaults);
+      const sourceProgram = sourcePrograms(programs);
       const records = emptyCallRecords();
       for (const created of programs) {
-        scanProgramCalls(created, { rootIds, functionIds, mappings, toOutputPath, records });
+        scanProgramCalls(created, {
+          rootIds,
+          functionIds,
+          mappings,
+          toOutputPath,
+          sourceProgram,
+          records,
+        });
       }
       const calls = sortedCalls(records);
       return {
