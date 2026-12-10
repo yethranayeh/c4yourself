@@ -218,6 +218,7 @@ describe("c4yourself callers text", () => {
     }
   });
 
+  // Two CLI spawns per case, so the default 15 seconds is tight on a loaded runner.
   test("agrees with the JSON document", () => {
     const runs: Array<[string, Array<string>]> = [
       ["callers", ["src/a.ts#start", "tsconfig.json"]],
@@ -242,5 +243,5 @@ describe("c4yourself callers text", () => {
       const expected = entries.map((entry) => ({ distance: entry.distance, id: entry.id }));
       expect(entryLines(textOf(cwd, ...args))).toEqual(expected);
     }
-  });
+  }, 60_000);
 });

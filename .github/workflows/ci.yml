@@ -20,8 +20,32 @@ jobs:
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
+      # These check this repository's own code, so they run on the devDependency.
+      # The test suite runs per supported TypeScript in the test job.
       - run: bun run typecheck
-      - run: bun run test
       - run: bun run format:check
       - run: bun run lint
       - run: bun run build
+
+  test:
+    name: Test (TypeScript ${{ matrix.typescript }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest and newest TypeScript the peer range supports. Bump the
+        # newest entry when a 6.0 release ships, and treat a failing entry as
+        # the peer range being wrong rather than the test being flaky.
+        typescript: ["5.9.3", "6.0.3"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun add --dev --exact typescript@${{ matrix.typescript }}
+      - name: Check the installed TypeScript
+        env:
+          TYPESCRIPT_VERSION: ${{ matrix.typescript }}
+        run: bun -e 'const installed = require("typescript").version; if (installed !== process.env.TYPESCRIPT_VERSION) { throw new Error(`installed typescript ${installed}, expected ${process.env.TYPESCRIPT_VERSION}`); }'
+      - run: bun run test
