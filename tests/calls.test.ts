@@ -206,7 +206,7 @@ describe("c4yourself graph --level functions (calls)", () => {
   test("lists the gaps by reason", () => {
     const graph = onlyFunctions(fixture("calls"), "tsconfig.json");
     expect(graph.gaps).toEqual([
-      { from: "src/a.ts", line: 99, specifier: "() => local()", reason: "anonymous" },
+      { from: "src/a.ts", line: 99, specifier: "(() => local())", reason: "anonymous" },
       { from: "src/a.ts#computedCall", line: 76, specifier: "handlers[key]", reason: "unresolved" },
       {
         from: "src/a.ts#external",
@@ -388,7 +388,7 @@ describe("c4yourself query --level functions (calls)", () => {
       { to: "src/a.ts#local", line: 99, specifier: "local" },
     ]);
     expect(graph.calledBy).toEqual([]);
-    expect(graph.gaps).toEqual([{ line: 99, specifier: "() => local()", reason: "anonymous" }]);
+    expect(graph.gaps).toEqual([{ line: 99, specifier: "(() => local())", reason: "anonymous" }]);
     expect(graph.externals).toEqual([]);
   });
 

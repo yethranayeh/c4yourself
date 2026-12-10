@@ -3,6 +3,7 @@ import ts from "typescript";
 import { compareRecordStrings } from "./build.ts";
 import { declarationPath, symbolAtPath } from "./function-nodes.ts";
 import { isInNodeModules, type OutputMapping, sourceOfDeclaration } from "./resolve.ts";
+import { renderCallee } from "./specifier.ts";
 
 export type FunctionCallEdge = { from: string; to: string; line: number; specifier: string };
 export type FunctionCallExternal = { from: string; line: number; specifier: string };
@@ -56,37 +57,6 @@ function calleeOf(node: CallNode): ts.Expression {
     return node.tag;
   }
   return node.expression;
-}
-
-function collapseWhitespace(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
-}
-
-/** A short one-line form of the callee, with call and new arguments elided. */
-function renderCallee(expression: ts.Expression): string {
-  if (ts.isIdentifier(expression)) {
-    return expression.text;
-  }
-  if (ts.isPropertyAccessExpression(expression)) {
-    return `${renderCallee(expression.expression)}.${expression.name.text}`;
-  }
-  if (ts.isElementAccessExpression(expression)) {
-    const key = renderCallee(expression.argumentExpression);
-    return `${renderCallee(expression.expression)}[${key}]`;
-  }
-  if (ts.isCallExpression(expression) || ts.isNewExpression(expression)) {
-    return `${renderCallee(expression.expression)}(...)`;
-  }
-  if (ts.isArrayLiteralExpression(expression)) {
-    return "[...]";
-  }
-  if (ts.isObjectLiteralExpression(expression)) {
-    return "{...}";
-  }
-  if (ts.isParenthesizedExpression(expression)) {
-    return renderCallee(expression.expression);
-  }
-  return collapseWhitespace(expression.getText());
 }
 
 function isAnonymousFunction(node: ts.Node): boolean {
